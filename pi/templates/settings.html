@@ -1,0 +1,63 @@
+<!-- ============================================================
+     settings.html
+============================================================ -->
+{% extends "base.html" %}
+{% block title %}Settings — CaptureBox{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Settings</h1></div>
+
+<form method="post" style="max-width:600px">
+  <div class="card" style="margin-bottom:20px">
+    <h2 class="card-title">Audio</h2>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Default Volume (0–30)</label>
+        <input type="number" name="volume_default" class="input"
+               value="{{ s.volume_default }}" min="0" max="30">
+      </div>
+      <div class="form-group">
+        <label>Silent From (hour, 0–23)</label>
+        <input type="number" name="silent_from" class="input"
+               value="{{ s.silent_from }}" min="0" max="23">
+      </div>
+      <div class="form-group">
+        <label>Silent Until (hour, 0–23)</label>
+        <input type="number" name="silent_until" class="input"
+               value="{{ s.silent_until }}" min="0" max="23">
+      </div>
+    </div>
+    <small class="hint">Silent hours suppress box speakers. Push button above sends to all boxes immediately.</small>
+  </div>
+
+  <div class="card" style="margin-bottom:20px">
+    <h2 class="card-title">Discord Notifications <span class="tag tag-muted">Optional</span></h2>
+    <div class="form-group">
+      <label class="toggle-label">
+        <input type="checkbox" name="discord_enabled" value="1"
+               {% if s.discord_enabled == '1' %}checked{% endif %}>
+        Enable Discord notifications
+      </label>
+    </div>
+    <div class="form-group">
+      <label>Webhook URL</label>
+      <input type="url" name="discord_webhook" class="input"
+             value="{{ s.discord_webhook }}"
+             placeholder="https://discord.com/api/webhooks/…">
+    </div>
+    <div class="form-group">
+      <label>Events to send (comma-separated)</label>
+      <input type="text" name="discord_events" class="input"
+             value="{{ s.discord_events }}"
+             placeholder="capture,lost,game_start,game_end">
+      <small class="hint">Options: capture, lost, game_start, game_end, general</small>
+    </div>
+  </div>
+
+  <button type="submit" class="btn btn-primary">Save &amp; Push to Boxes</button>
+</form>
+{% endblock %}
+
+
+<!-- ============================================================
+     box_events.html  (saved as separate file in real deployment)
+============================================================ -->

@@ -1,0 +1,9 @@
+# CaptureBox — Pi Python dependencies
+flask
+waitress
+mfrc522
+spidev
+RPi.GPIO
+smbus2
+requests
+pyserial

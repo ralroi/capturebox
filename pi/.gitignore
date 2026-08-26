@@ -1,0 +1,9 @@
+capturebox.db
+capturebox.db-wal
+capturebox.db-shm
+*.log
+backup_*.db
+__pycache__/
+*.pyc
+venv/
+cb_config.py

@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Boxes — CaptureBox{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Box Management</h1>
+  <a href="{{ url_for('box_add') }}" class="btn btn-primary">+ Add Box</a>
+</div>
+
+<div class="grid grid-auto">
+{% for b in boxes %}
+<div class="card box-card {% if b.stolen %}box-stolen{% elif not b.active %}box-inactive{% endif %}">
+
+  <div class="box-card-header">
+    <div class="box-id-badge">{{ b.box_id }}</div>
+    <div class="box-indicators">
+      {% if b.stolen %}<span class="tag tag-danger">⚠ STOLEN</span>{% endif %}
+      {% if not b.active %}<span class="tag tag-muted">INACTIVE</span>{% endif %}
+      {% if b.online %}
+        <span class="tag tag-ok">● Online</span>
+      {% else %}
+        <span class="tag tag-danger">○ Offline</span>
+      {% endif %}
+      {% if b.battery_pct is not none %}
+      <span class="battery-icon {% if b.battery_pct < 20 %}battery-low{% elif b.battery_pct < 50 %}battery-mid{% else %}battery-ok{% endif %}">
+        🔋{{ b.battery_pct }}%
+      </span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="box-name">{{ b.name or b.box_id }}</div>
+  <div class="box-location text-muted small">📍 {{ b.location_desc or 'No location set' }}</div>
+
+  <div class="box-owner" style="margin:10px 0">
+    {% if b.current_faction %}
+    <span class="badge" style="background:{{ b.color_hex }}20;color:{{ b.color_hex }}">
+      ● {{ b.faction_name }} since {{ b.owned_since[11:16] if b.owned_since else '?' }}
+    </span>
+    {% else %}
+    <span class="badge badge-neutral">○ Neutral</span>
+    {% endif %}
+  </div>
+
+  <div class="box-meta small text-muted">
+    Signal: {{ b.rssi or '—' }} dBm ·
+    Last seen: {{ b.last_heartbeat[11:16] if b.last_heartbeat else 'Never' }} ·
+    FW: {{ b.firmware_ver or '—' }}
+  </div>
+
+  {% if b.notes %}
+  <div class="box-notes small text-muted">📝 {{ b.notes }}</div>
+  {% endif %}
+
+  <!-- ACTIONS -->
+  <div class="box-actions">
+    <a href="{{ url_for('box_edit', box_id=b.box_id) }}" class="btn btn-sm">Edit</a>
+    <a href="{{ url_for('box_events', box_id=b.box_id) }}" class="btn btn-sm">Events</a>
+
+    <div class="dropdown">
+      <button class="btn btn-sm btn-secondary">Commands ▾</button>
+      <div class="dropdown-menu">
+
+        <form method="post" action="{{ url_for('box_command', box_id=b.box_id) }}">
+          {% if b.active %}
+          <button name="command" value="deactivate" class="dropdown-item">⏸ Deactivate</button>
+          {% else %}
+          <button name="command" value="activate" class="dropdown-item">▶ Activate</button>
+          {% endif %}
+        </form>
+
+        <form method="post" action="{{ url_for('box_command', box_id=b.box_id) }}">
+          <button name="command" value="reboot" class="dropdown-item">🔄 Reboot</button>
+        </form>
+
+        <form method="post" action="{{ url_for('box_command', box_id=b.box_id) }}">
+          <button name="command" value="reset_ownership" class="dropdown-item"
+            onclick="return confirm('Reset ownership on {{ b.box_id }}?')">
+            🚫 Reset Ownership
+          </button>
+        </form>
+
+        <form method="post" action="{{ url_for('box_command', box_id=b.box_id) }}"
+              style="display:flex;gap:4px;padding:4px 8px">
+          <input type="hidden" name="command" value="set_volume">
+          <input type="number" name="volume" value="20" min="0" max="30"
+                 class="input-inline" style="width:50px">
+          <button class="btn btn-sm">Set Vol</button>
+        </form>
+
+        <form method="post" action="{{ url_for('box_command', box_id=b.box_id) }}"
+              style="display:flex;gap:4px;padding:4px 8px">
+          <input type="hidden" name="command" value="set_brightness">
+          <input type="number" name="brightness" value="128" min="0" max="255"
+                 class="input-inline" style="width:55px">
+          <button class="btn btn-sm">Set LED</button>
+        </form>
+
+        <div class="dropdown-divider"></div>
+        <form method="post" action="{{ url_for('box_command', box_id=b.box_id) }}">
+          {% if b.stolen %}
+          <button name="command" value="clear_stolen" class="dropdown-item">✓ Clear Stolen</button>
+          {% else %}
+          <button name="command" value="mark_stolen" class="dropdown-item text-danger"
+            onclick="return confirm('Mark {{ b.box_id }} as stolen?')">
+            ⚠ Mark Stolen
+          </button>
+          {% endif %}
+        </form>
+
+      </div>
+    </div>
+  </div>
+
+</div>
+{% else %}
+<div class="empty-state">
+  <p>No boxes registered yet.</p>
+  <a href="{{ url_for('box_add') }}" class="btn btn-primary">Add your first box</a>
+</div>
+{% endfor %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Simple dropdown toggle
+document.querySelectorAll('.dropdown').forEach(d => {
+  d.querySelector('button').addEventListener('click', e => {
+    e.stopPropagation();
+    d.classList.toggle('open');
+  });
+});
+document.addEventListener('click', () => {
+  document.querySelectorAll('.dropdown.open').forEach(d => d.classList.remove('open'));
+});
+</script>
+{% endblock %}
