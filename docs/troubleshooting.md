@@ -22,7 +22,7 @@ journalctl -u capturebox -n 30 --no-pager
 
 ## The card reader doesn't detect cards
 
-- Double check both small switches on the card reader are set to OFF.
+- Double check the small switches on the card reader: for the red Elechouse board, channel 1 must be ON and channel 2 OFF (I2C mode). Both OFF is serial mode and the reader will not be found. Switch the box off and on again after changing them.
 - Make sure the card is held close to the reader — within about 1cm / half an inch.
 - Try a different card — some cheap cards don't work well with these readers.
 

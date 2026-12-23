@@ -1,3 +1,4 @@
+# File version: 2
 """
 CaptureBox v3 — LoRa Receiver + Command Sender
 Handles extended heartbeat (comms_mode, wifi_rssi)
@@ -13,7 +14,8 @@ from database import (
     init_db, get_card, register_card, get_current_owner,
     end_ownership, start_ownership, log_event, upsert_box,
     check_cooldown, get_setting, update_card_seen,
-    get_pending_commands, ack_command, queue_command
+    get_pending_commands, ack_command, queue_command, card_sync_chunk,
+    trim_box_events, active_game_id, box_lost
 )
 from discord_notify import notify_discord
 
@@ -85,35 +87,15 @@ def update_box_status(box_id, faction, battery, rssi, firmware,
                           firmware_ver, last_heartbeat, comms_mode, wifi_rssi)
         VALUES (?,?,1,?,?,?,datetime('now'),?,?)
         ON CONFLICT(box_id) DO UPDATE SET
-            battery_pct    = excluded.battery_pct,
+            battery_pct    = COALESCE(excluded.battery_pct, battery_pct),
             rssi           = excluded.rssi,
-            firmware_ver   = excluded.firmware_ver,
+            firmware_ver   = COALESCE(excluded.firmware_ver, firmware_ver),
             last_heartbeat = excluded.last_heartbeat,
             comms_mode     = COALESCE(excluded.comms_mode, comms_mode),
             wifi_rssi      = COALESCE(excluded.wifi_rssi, wifi_rssi)
-    """, (box_id, box_id, battery, rssi, firmware, comms_mode, wifi_rssi))
+    """, (box_id, box_id, battery, rssi, firmware or None, comms_mode, wifi_rssi))
     con.commit()
     con.close()
-
-# =============================================================
-#  EVENT TRIM — keep last 2 scan events per box
-# =============================================================
-def trim_events(box_id):
-    try:
-        con = sqlite3.connect(DB_PATH)
-        con.execute("""
-            DELETE FROM events WHERE box_id=?
-            AND event_type NOT IN ('heartbeat','admin_reset')
-            AND id NOT IN (
-                SELECT id FROM events WHERE box_id=?
-                AND event_type NOT IN ('heartbeat','admin_reset')
-                ORDER BY timestamp DESC LIMIT 2
-            )
-        """, (box_id, box_id))
-        con.commit()
-        con.close()
-    except Exception as e:
-        log.error(f"Trim error: {e}")
 
 # =============================================================
 #  BUILD SETTINGS PAYLOAD for Pi→Box cfg command
@@ -164,6 +146,20 @@ def send_pending_lora_commands(node, box_id):
         log.info(f"LoRa CMD → {box_id}: {cmd['command']}")
 
 # =============================================================
+#  CARD TABLE SYNC via LoRa (a few cards per box heartbeat)
+# =============================================================
+def send_card_sync(node, box_id, box_cv):
+    chunk = card_sync_chunk(box_cv, 5)      # 5 cards ~ 130 bytes, fits one packet
+    if not chunk:
+        return
+    packet = {'b': box_id, 'c': 'cards', **chunk}
+    dest_freq_offset = 18
+    header = bytes([0x00, 0x00, dest_freq_offset, 0x00, 0x00, dest_freq_offset])
+    time.sleep(0.3)
+    node.send(header + json.dumps(packet, separators=(',', ':')).encode())
+    log.info(f"LoRa cards → {box_id}: rev {chunk['r']} ({len(chunk['l'])} cards)")
+
+# =============================================================
 #  PACKET HANDLER
 # =============================================================
 def handle_packet(raw_bytes, node):
@@ -184,7 +180,8 @@ def handle_packet(raw_bytes, node):
     seq      = payload.get('seq', 0)
     firmware = payload.get('fw','')
     # v3 extended fields
-    comms_mode = payload.get('cm')   # 'w', 'l', or 'lf'
+    # This message came in over LoRa, even if the box says 'w' (WiFi just failed)
+    comms_mode = 'lf' if payload.get('cm') == 'lf' else 'l'
     wifi_rssi  = payload.get('wr')   # WiFi RSSI when in WiFi mode
 
     if not box_id:
@@ -199,6 +196,7 @@ def handle_packet(raw_bytes, node):
         cm_label = {'w':'WiFi','l':'LoRa','lf':'LoRa(forced)'}.get(comms_mode,'?')
         log.info(f"HB {box_id} f={f_letter} bat={battery}% rssi={rssi_val} comms={cm_label}")
         send_pending_lora_commands(node, box_id)
+        send_card_sync(node, box_id, payload.get('cv'))
         return
 
     # Sequence check
@@ -209,19 +207,27 @@ def handle_packet(raw_bytes, node):
         log.warning(f"HMAC fail {box_id}"); return
 
     # Unknown / bank card
-    if event in ('unk','bnk'):
+    if event in ('unk','bnk','fgn'):
         log_event(box_id, None, uid or 'unknown', event, rssi=rssi_val)
-        trim_events(box_id)
+        trim_box_events(box_id)
         return
 
     # Card registration
     if event == 'reg':
         register_card(uid, fid, registered_box=box_id, card_type='ntag')
         log_event(box_id, fid, uid, 'card_registered', rssi=rssi_val)
-        trim_events(box_id)
+        trim_box_events(box_id)
         # Send current settings back as cfg command
         queue_command(box_id, 'cfg', build_cfg_payload())
         log.info(f"Registered {uid} → faction {fid} via {box_id}")
+        return
+
+    # Lost: time ran out, or the old owner reported after a takeover
+    if event == 'lst':
+        if box_lost(box_id, fid):
+            log_event(box_id, fid, uid or None, 'lost', 'decay expired', rssi=rssi_val)
+            trim_box_events(box_id)
+            notify_discord(f'📦 **{box_id}** neutral (decay)', event='lost')
         return
 
     # Verify card
@@ -229,16 +235,22 @@ def handle_packet(raw_bytes, node):
         card = get_card(uid)
         if not card:
             log_event(box_id, None, uid, 'unknown', rssi=rssi_val)
-            trim_events(box_id); return
+            trim_box_events(box_id); return
         if card['blocked']:
             log_event(box_id, None, uid, 'blocked_card', rssi=rssi_val)
-            trim_events(box_id); return
+            trim_box_events(box_id); return
+        if not active_game_id():
+            log.info(f"{box_id}: '{event}' ignored, no game running"); return
         update_card_seen(uid, box_id)
+        # The Pi's card table decides the team, not what the box says.
+        if card['faction_id']:
+            fid = card['faction_id']
+            f_letter = ['N','B','R','Y','G'][fid] if 0 <= fid <= 4 else f_letter
 
     # Rescan
     if event == 'rsn':
         log_event(box_id, fid, uid, 'rescan', rssi=rssi_val)
-        trim_events(box_id); return
+        trim_box_events(box_id); return
 
     # Capture
     if event == 'cap':
@@ -248,20 +260,10 @@ def handle_packet(raw_bytes, node):
             log_event(box_id, cur, uid, 'lost', f'→ {f_letter}', rssi=rssi_val)
             notify_discord(f'📦 **{box_id}** → {f_letter} (from {cur})', event='capture')
         if cur != fid:
-            start_ownership(box_id, fid)
+            start_ownership(box_id, fid, uid)
         log_event(box_id, fid, uid, 'capture', rssi=rssi_val)
-        trim_events(box_id)
+        trim_box_events(box_id)
         log.info(f"{box_id} captured by {f_letter}")
-        return
-
-    # Lost / decay expired
-    if event == 'lst':
-        cur, _ = get_current_owner(box_id)
-        if cur:
-            end_ownership(box_id)
-            log_event(box_id, cur, uid or '', 'lost', 'decay expired', rssi=rssi_val)
-            trim_events(box_id)
-            notify_discord(f'📦 **{box_id}** neutral (decay)', event='lost')
         return
 
     log.info(f"Unhandled event '{event}' from {box_id}")

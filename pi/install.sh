@@ -1,4 +1,5 @@
 #!/bin/bash
+# File version: 1
 # =============================================================
 #  CaptureBox — Complete Install Script
 #  Run from the folder containing the CaptureBox files:
@@ -48,6 +49,16 @@ cp "$SCRIPT_DIR/static/css"/*.css $INSTALL_DIR/static/css/ 2>/dev/null || true
 chown -R $USER:$USER $INSTALL_DIR
 echo "  Files copied"
 
+# 6b. Create cb_config.py with a random secret (only if it does not exist yet)
+if [ ! -f "$INSTALL_DIR/cb_config.py" ]; then
+    SECRET=$(python3 -c "import secrets; print(secrets.token_hex(8))")
+    sed "s/change-this-secret/$SECRET/" "$SCRIPT_DIR/cb_config.example.py" > "$INSTALL_DIR/cb_config.py"
+    chown $USER:$USER "$INSTALL_DIR/cb_config.py"
+    chmod 600 "$INSTALL_DIR/cb_config.py"
+    NEW_SECRET="$SECRET"
+    echo "  Created cb_config.py with a new random secret"
+fi
+
 # 7. Get Waveshare LoRa library
 echo "► Getting LoRa library..."
 if [ ! -f "$INSTALL_DIR/sx126x.py" ]; then
@@ -75,8 +86,7 @@ fi
 # 8. Python virtual environment
 echo "► Creating Python environment..."
 sudo -u $USER python3 -m venv $INSTALL_DIR/venv
-sudo -u $USER $INSTALL_DIR/venv/bin/pip install --quiet \
-    flask mfrc522 spidev RPi.GPIO smbus2 requests pyserial
+sudo -u $USER $INSTALL_DIR/venv/bin/pip install --quiet -r "$SCRIPT_DIR/requirements.txt"
 echo "  Python packages installed"
 
 # 9. Initialise database
@@ -108,8 +118,13 @@ echo "  Service status:"
 systemctl is-active capturebox      && echo "  ✓ capturebox (web)" || echo "  ✗ capturebox (web) — check logs"
 systemctl is-active capturebox-lora && echo "  ✓ capturebox-lora"  || echo "  ✗ capturebox-lora  — check logs"
 echo ""
-echo "  ⚠  Edit /home/pi_game/capturebox/lora_receiver.py"
-echo "     Change HMAC_SECRET to something unique"
+if [ -n "$NEW_SECRET" ]; then
+echo "  Your secret code (write it down, every box needs it):"
+echo "     $NEW_SECRET"
+else
+echo "  Existing cb_config.py kept (secret unchanged)."
+fi
+echo "  Put the same secret in box/config.h as HMAC_SECRET."
 echo ""
 echo "  ⚠  Reboot recommended: sudo reboot"
 echo ""

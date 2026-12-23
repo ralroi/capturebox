@@ -1,0 +1,228 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 780" width="1240" height="780" role="img" aria-label="Wiring schematic of one CaptureBox: two 18650 cells feed a TP4056 charger; its output powers the Feather ESP32 V2 directly and a MT3608 boost converter that makes the 5 V rail for the LEDs and the DFPlayer Mini. The LoRa module and NFC reader connect to the Feather over SPI and I2C." xmlns:c2pa="http://c2pa.org/manifest"><style>
+.w{fill:none;stroke-width:2.8;stroke-linejoin:round;stroke-linecap:round}
+.w5{stroke:#d12f2f}.w3{stroke:#e07b00}.wg{stroke:#1b2833}.wb{stroke:#7a4a21}
+.wspi{stroke:#1f6feb}.wi2c{stroke:#1a8f4a}.wuart{stroke:#8a3ffc}.wled{stroke:#d6247f}.wbtn{stroke:#6b7280}.wspk{stroke:#6b7280}
+.box{fill:#ffffff;stroke:#1b2833;stroke-width:1.6}.feather{fill:#eef7f6;stroke:#0b6e6e;stroke-width:2.2}
+.part{fill:#ffffff;stroke:#1b2833;stroke-width:1.6}.plate{stroke:#1b2833;stroke-width:2.6}
+.icon{fill:none;stroke:#1b2833;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.junction{fill:#1b2833}.pinhead{fill:#ffffff;stroke:#1b2833;stroke-width:1.6}
+text{font-family:Menlo,Consolas,'DejaVu Sans Mono',monospace}
+.pin{font-size:13px;fill:#14212b}.mut{font-size:12px;fill:#566573;font-family:Arial,Helvetica,sans-serif}
+.ttl{font-size:15px;font-weight:700;fill:#14212b;font-family:Arial,Helvetica,sans-serif}
+.railtxt{font-size:12px;font-weight:700;fill:#14212b}
+</style><rect width="1240" height="780" fill="#f7f9fa"/><rect class="box feather" x="450" y="60" width="300" height="580" rx="9"/>
+<rect class="box" x="60" y="100" width="200" height="260" rx="9"/>
+<rect class="box" x="60" y="385" width="200" height="135" rx="9"/>
+<rect class="box" x="860" y="100" width="200" height="150" rx="9"/>
+<rect class="box" x="860" y="336" width="200" height="84" rx="9"/>
+<rect class="box" x="860" y="460" width="200" height="84" rx="9"/>
+<rect class="box" x="40" y="680" width="150" height="80" rx="9"/>
+<rect class="box" x="250" y="680" width="190" height="80" rx="9"/>
+<rect class="box" x="700" y="680" width="180" height="80" rx="9"/>
+<polyline class="w wspi" points="260,130 450,130"/>
+<circle class="pinhead" cx="260" cy="130" r="3.5"/>
+<circle class="pinhead" cx="450" cy="130" r="3.5"/>
+<text x="462" y="134" class="pin" text-anchor="start">GPIO 5 · SCK</text>
+<text x="248" y="134" class="pin" text-anchor="end">SCK</text>
+<polyline class="w wspi" points="260,160 450,160"/>
+<circle class="pinhead" cx="260" cy="160" r="3.5"/>
+<circle class="pinhead" cx="450" cy="160" r="3.5"/>
+<text x="462" y="164" class="pin" text-anchor="start">GPIO 21 · MI</text>
+<text x="248" y="164" class="pin" text-anchor="end">MISO</text>
+<polyline class="w wspi" points="260,190 450,190"/>
+<circle class="pinhead" cx="260" cy="190" r="3.5"/>
+<circle class="pinhead" cx="450" cy="190" r="3.5"/>
+<text x="462" y="194" class="pin" text-anchor="start">GPIO 19 · MO</text>
+<text x="248" y="194" class="pin" text-anchor="end">MOSI</text>
+<polyline class="w wspi" points="260,220 450,220"/>
+<circle class="pinhead" cx="260" cy="220" r="3.5"/>
+<circle class="pinhead" cx="450" cy="220" r="3.5"/>
+<text x="462" y="224" class="pin" text-anchor="start">GPIO 33</text>
+<text x="248" y="224" class="pin" text-anchor="end">NSS / CS</text>
+<polyline class="w wspi" points="260,250 450,250"/>
+<circle class="pinhead" cx="260" cy="250" r="3.5"/>
+<circle class="pinhead" cx="450" cy="250" r="3.5"/>
+<text x="462" y="254" class="pin" text-anchor="start">GPIO 27</text>
+<text x="248" y="254" class="pin" text-anchor="end">RST</text>
+<polyline class="w wspi" points="260,280 450,280"/>
+<circle class="pinhead" cx="260" cy="280" r="3.5"/>
+<circle class="pinhead" cx="450" cy="280" r="3.5"/>
+<text x="462" y="284" class="pin" text-anchor="start">GPIO 32</text>
+<text x="248" y="284" class="pin" text-anchor="end">DIO0</text>
+<polyline class="w w3" points="260,310 450,310"/>
+<circle class="pinhead" cx="260" cy="310" r="3.5"/>
+<circle class="pinhead" cx="450" cy="310" r="3.5"/>
+<text x="462" y="314" class="pin" text-anchor="start">3V</text>
+<text x="248" y="314" class="pin" text-anchor="end">VCC</text>
+<polyline class="w wg" points="260,340 450,340"/>
+<circle class="pinhead" cx="260" cy="340" r="3.5"/>
+<circle class="pinhead" cx="450" cy="340" r="3.5"/>
+<text x="462" y="344" class="pin" text-anchor="start">GND</text>
+<text x="248" y="344" class="pin" text-anchor="end">GND</text>
+<polyline class="w wi2c" points="260,410 450,410"/>
+<circle class="pinhead" cx="260" cy="410" r="3.5"/>
+<circle class="pinhead" cx="450" cy="410" r="3.5"/>
+<text x="462" y="414" class="pin" text-anchor="start">GPIO 22 · SDA</text>
+<text x="248" y="414" class="pin" text-anchor="end">SDA</text>
+<polyline class="w wi2c" points="260,440 450,440"/>
+<circle class="pinhead" cx="260" cy="440" r="3.5"/>
+<circle class="pinhead" cx="450" cy="440" r="3.5"/>
+<text x="462" y="444" class="pin" text-anchor="start">GPIO 20 · SCL</text>
+<text x="248" y="444" class="pin" text-anchor="end">SCL</text>
+<polyline class="w w3" points="340,310 340,470 260,470"/>
+<circle class="junction" cx="340" cy="310" r="4.5"/>
+<circle class="pinhead" cx="260" cy="470" r="3.5"/>
+<text x="248" y="474" class="pin" text-anchor="end">VCC</text>
+<polyline class="w wg" points="370,340 370,500 260,500"/>
+<circle class="junction" cx="370" cy="340" r="4.5"/>
+<circle class="pinhead" cx="260" cy="500" r="3.5"/>
+<text x="248" y="504" class="pin" text-anchor="end">GND</text>
+<text x="60" y="90" class="ttl" text-anchor="start">SX1276 LoRa module</text>
+<text x="60" y="377" class="ttl" text-anchor="start">PN532 NFC reader</text>
+<text x="300" y="120" class="mut" text-anchor="middle">SPI bus</text>
+<text x="300" y="402" class="mut" text-anchor="middle">I²C bus</text>
+<path class="icon" d="M95,250 L95,190 M83,182 L95,196 L107,182"/>
+<text x="95" y="270" class="mut" text-anchor="middle">antenna</text>
+<text x="95" y="286" class="mut" text-anchor="middle">fit it first</text>
+<text x="70" y="540" class="mut" text-anchor="start">Elechouse DIP: channel 1 ON, 2 OFF = I²C</text>
+<text x="70" y="556" class="mut" text-anchor="start">(both OFF = UART: module not found)</text>
+<polyline class="w wuart" points="750,130 860,130"/>
+<polyline class="w wuart" points="750,160 860,160"/>
+<rect class="part" x="788" y="153" width="34" height="14" rx="2"/>
+<text x="805" y="148" class="mut" text-anchor="middle">1 kΩ</text>
+<text x="805" y="122" class="mut" text-anchor="middle">UART</text>
+<circle class="pinhead" cx="750" cy="130" r="3.5"/>
+<circle class="pinhead" cx="860" cy="130" r="3.5"/>
+<text x="738" y="134" class="pin" text-anchor="end">GPIO 34 · A2</text>
+<text x="872" y="134" class="pin" text-anchor="start">TX</text>
+<circle class="pinhead" cx="750" cy="160" r="3.5"/>
+<circle class="pinhead" cx="860" cy="160" r="3.5"/>
+<text x="738" y="164" class="pin" text-anchor="end">GPIO 14</text>
+<text x="872" y="164" class="pin" text-anchor="start">RX</text>
+<polyline class="w wled" points="750,360 860,360"/>
+<rect class="part" x="788" y="353" width="34" height="14" rx="2"/>
+<text x="805" y="348" class="mut" text-anchor="middle">470 Ω</text>
+<circle class="pinhead" cx="750" cy="360" r="3.5"/>
+<circle class="pinhead" cx="860" cy="360" r="3.5"/>
+<text x="738" y="364" class="pin" text-anchor="end">GPIO 25 · A1</text>
+<text x="872" y="364" class="pin" text-anchor="start">DIN</text>
+<polyline class="w wled" points="750,486 860,486"/>
+<rect class="part" x="788" y="479" width="34" height="14" rx="2"/>
+<text x="805" y="474" class="mut" text-anchor="middle">470 Ω</text>
+<circle class="pinhead" cx="750" cy="486" r="3.5"/>
+<circle class="pinhead" cx="860" cy="486" r="3.5"/>
+<text x="738" y="490" class="pin" text-anchor="end">GPIO 26 · A0</text>
+<text x="872" y="490" class="pin" text-anchor="start">DIN</text>
+<polyline class="w wg" points="880,745 1100,745 1100,160"/>
+<polyline class="w w5" points="880,705 1130,705 1130,130"/>
+<text x="1130" y="118" class="railtxt" text-anchor="middle">5V</text>
+<text x="1100" y="150" class="railtxt" text-anchor="middle">GND</text>
+<polyline class="w w5" points="1060,130 1130,130"/>
+<circle class="junction" cx="1130" cy="130" r="4.5"/>
+<circle class="pinhead" cx="1060" cy="130" r="3.5"/>
+<polyline class="w w5" points="1060,360 1130,360"/>
+<circle class="junction" cx="1130" cy="360" r="4.5"/>
+<circle class="pinhead" cx="1060" cy="360" r="3.5"/>
+<polyline class="w w5" points="1060,486 1130,486"/>
+<circle class="junction" cx="1130" cy="486" r="4.5"/>
+<circle class="pinhead" cx="1060" cy="486" r="3.5"/>
+<polyline class="w wg" points="1060,160 1100,160"/>
+<circle class="junction" cx="1100" cy="160" r="4.5"/>
+<circle class="pinhead" cx="1060" cy="160" r="3.5"/>
+<polyline class="w wg" points="1060,390 1100,390"/>
+<circle class="junction" cx="1100" cy="390" r="4.5"/>
+<circle class="pinhead" cx="1060" cy="390" r="3.5"/>
+<polyline class="w wg" points="1060,516 1100,516"/>
+<circle class="junction" cx="1100" cy="516" r="4.5"/>
+<circle class="pinhead" cx="1060" cy="516" r="3.5"/>
+<text x="1048" y="134" class="pin" text-anchor="end">VCC</text>
+<text x="1048" y="164" class="pin" text-anchor="end">GND</text>
+<text x="1048" y="364" class="pin" text-anchor="end">5V</text>
+<text x="1048" y="394" class="pin" text-anchor="end">GND</text>
+<text x="1048" y="490" class="pin" text-anchor="end">5V</text>
+<text x="1048" y="520" class="pin" text-anchor="end">GND</text>
+<polyline class="w wg" points="1100,205 1109,205"/>
+<polyline class="w w5" points="1121,205 1130,205"/>
+<line class="plate" x1="1109" y1="195" x2="1109" y2="215"/>
+<line class="plate" x1="1121" y1="195" x2="1121" y2="215"/>
+<circle class="junction" cx="1100" cy="205" r="4.5"/>
+<circle class="junction" cx="1130" cy="205" r="4.5"/>
+<text x="1142" y="203" class="mut" text-anchor="start">100 µF</text>
+<text x="1142" y="219" class="mut" text-anchor="start">optional</text>
+<polyline class="w wg" points="1100,552 1109,552"/>
+<polyline class="w w5" points="1121,552 1130,552"/>
+<line class="plate" x1="1109" y1="542" x2="1109" y2="562"/>
+<line class="plate" x1="1121" y1="542" x2="1121" y2="562"/>
+<circle class="junction" cx="1100" cy="552" r="4.5"/>
+<circle class="junction" cx="1130" cy="552" r="4.5"/>
+<text x="1142" y="550" class="mut" text-anchor="start">100 µF</text>
+<text x="1142" y="566" class="mut" text-anchor="start">(+ to 5V)</text>
+<circle class="pinhead" cx="920" cy="250" r="3.5"/>
+<circle class="pinhead" cx="1000" cy="250" r="3.5"/>
+<text x="920" y="242" class="pin" text-anchor="middle">SPK_1</text>
+<text x="1000" y="242" class="pin" text-anchor="middle">SPK_2</text>
+<polyline class="w wspk" points="920,250 920,280 946,280"/>
+<polyline class="w wspk" points="1000,250 1000,280 984,280"/>
+<polygon class="part" points="946,271 958,271 974,261 974,299 958,289 946,289"/>
+<text x="906" y="284" class="mut" text-anchor="end">Speaker 4–8 Ω</text>
+<text x="960" y="205" class="mut" text-anchor="middle">microSD card</text>
+<text x="960" y="222" class="mut" text-anchor="middle">folder /mp3</text>
+<text x="960" y="390" class="mut" text-anchor="middle">8 LEDs</text>
+<text x="960" y="514" class="mut" text-anchor="middle">18 LEDs</text>
+<text x="860" y="90" class="ttl" text-anchor="start">DFPlayer Mini</text>
+<text x="860" y="328" class="ttl" text-anchor="start">WS2812B ring</text>
+<text x="860" y="452" class="ttl" text-anchor="start">WS2812B strip</text>
+<polyline class="w wbtn" points="750,590 880,590"/>
+<circle class="pinhead" cx="750" cy="590" r="3.5"/>
+<text x="738" y="594" class="pin" text-anchor="end">GPIO 4 · A5</text>
+<circle class="pinhead" cx="880" cy="590" r="4"/>
+<circle class="pinhead" cx="940" cy="590" r="4"/>
+<line class="icon" x1="880" y1="590" x2="934" y2="572"/>
+<polyline class="w wg" points="940,590 1100,590"/>
+<circle class="junction" cx="1100" cy="590" r="4.5"/>
+<text x="910" y="614" class="mut" text-anchor="middle">Push button (BTN_2)</text>
+<text x="600" y="84" class="ttl" text-anchor="middle">Adafruit Feather ESP32 V2</text>
+<text x="600" y="102" class="mut" text-anchor="middle">USB-C port: programming only</text>
+<text x="462" y="528" class="mut" text-anchor="start">GPIO 35 · battery level (built in)</text>
+<text x="462" y="548" class="mut" text-anchor="start">GPIO 38 · onboard button (built in)</text>
+<text x="462" y="568" class="mut" text-anchor="start">Not used: GPIO 12, 15 (boot pins)</text>
+<text x="520" y="626" class="pin" text-anchor="middle">BAT</text>
+<text x="600" y="626" class="pin" text-anchor="middle">GND</text>
+<polyline class="w wb" points="520,640 520,705"/>
+<circle class="pinhead" cx="520" cy="640" r="3.5"/>
+<polyline class="w wg" points="600,640 600,745"/>
+<circle class="pinhead" cx="600" cy="640" r="3.5"/>
+<polyline class="w wb" points="190,705 250,705"/>
+<polyline class="w wg" points="190,745 250,745"/>
+<polyline class="w wb" points="440,705 700,705"/>
+<polyline class="w wg" points="440,745 700,745"/>
+<circle class="junction" cx="520" cy="705" r="4.5"/>
+<circle class="junction" cx="600" cy="745" r="4.5"/>
+<circle class="pinhead" cx="190" cy="705" r="3.5"/>
+<circle class="pinhead" cx="190" cy="745" r="3.5"/>
+<circle class="pinhead" cx="250" cy="705" r="3.5"/>
+<circle class="pinhead" cx="250" cy="745" r="3.5"/>
+<circle class="pinhead" cx="440" cy="705" r="3.5"/>
+<circle class="pinhead" cx="440" cy="745" r="3.5"/>
+<circle class="pinhead" cx="700" cy="705" r="3.5"/>
+<circle class="pinhead" cx="700" cy="745" r="3.5"/>
+<circle class="pinhead" cx="880" cy="705" r="3.5"/>
+<circle class="pinhead" cx="880" cy="745" r="3.5"/>
+<text x="180" y="709" class="pin" text-anchor="end">+</text>
+<text x="180" y="749" class="pin" text-anchor="end">−</text>
+<text x="115" y="702" class="ttl" text-anchor="middle">2 × 18650</text>
+<text x="115" y="722" class="mut" text-anchor="middle">in parallel</text>
+<text x="258" y="709" class="pin" text-anchor="start">B+</text>
+<text x="258" y="749" class="pin" text-anchor="start">B−</text>
+<text x="432" y="709" class="pin" text-anchor="end">OUT+</text>
+<text x="432" y="749" class="pin" text-anchor="end">OUT−</text>
+<text x="345" y="702" class="ttl" text-anchor="middle">TP4056</text>
+<text x="345" y="720" class="mut" text-anchor="middle">charge + protection</text>
+<text x="345" y="738" class="mut" text-anchor="middle">USB-C: charge in</text>
+<text x="708" y="709" class="pin" text-anchor="start">IN+</text>
+<text x="708" y="749" class="pin" text-anchor="start">IN−</text>
+<text x="872" y="709" class="pin" text-anchor="end">OUT+</text>
+<text x="872" y="749" class="pin" text-anchor="end">OUT−</text>
+<text x="790" y="702" class="ttl" text-anchor="middle">MT3608</text>
+<text x="790" y="720" class="mut" text-anchor="middle">boost to 5.0 V</text>
+<text x="652" y="697" class="mut" text-anchor="middle">VBAT 3.0–4.2 V</text><metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo3MGVmNDgwNS1hODUzLTQ4NzItYjBiMS00YWZlNjJiYzFhNmQAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaKT1ahtyNGKGVhZ8I3q/cYMAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDoxMzkxMWZjZi0xMGJlLTRjMTgtOTc2Ni04NDhhMDAzNmI1ZmFscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNopuzY1j3iJJWviG3/GdTVGgAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFgglzwjUPvSRGG1r6xIq4jQw3nQR5EPVSyKTPuwzgeJtyikZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaEgivp8JuhGLqSPfDDymAkcAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIN1wHc1oIUi83XesHhE68T8oOB3nIPLDxsN/rrFRaIIJZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GTmyZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjcwZWY0ODA1LWE4NTMtNDg3Mi1iMGIxLTRhZmU2MmJjMWE2ZC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmI1Njk4ODliLWEyOTAtNDNhOC1iYjFjLTEzNTUxMTI4ZmUxY3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCCXPCNQ+9JEYbWvrEiriNDDedBHkQ9VLIpM+7DOB4m3KKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg3kNNVVev3ZmLRe+2zFZFlHo4bFbPo5HIBpmpWCnQZHCiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFgg8ZpKeEg0X2UGeoNbm8dzFFtMEmXr4nA47sNudrZGMb90Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQF8LUjU/glfK8j8FfhSDq76ftyArcYbsuzLlMVoNh7/MEVpas+Rg3aoQX2EeiLNX/EcmIct8JDAM6HoyAQsoyB8=</c2pa:manifest></metadata></svg>

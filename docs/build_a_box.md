@@ -24,7 +24,7 @@ Read [`safety.md`](safety.md) before you start — this step involves soldering 
 
 ## Step 1 — Prepare the card reader
 
-The card reader has two tiny switches on it. Both must be switched to the **OFF** position. This tells the reader to use the simpler "I2C" connection method, which is what our software expects.
+The card reader has two tiny switches on it. Set **channel 1 to ON** and **channel 2 to OFF**. This tells the reader to use the simpler "I2C" connection method, which is what our software expects. Both switches OFF means "serial" mode, and the box will not find the reader. Set the switches before you power the box. If your reader is not an Elechouse, check the mode table printed on its board.
 
 ## Step 2 — Solder the parts together
 
@@ -62,7 +62,7 @@ The sound module reads sound files from a memory card, similar to the Pi.
 
 1. Install the free **Arduino IDE** program on your computer (from `arduino.cc`).
 2. Follow the setup steps in `box/README.md` to add support for this specific board and install the required add-ons (called "libraries").
-3. Open the file `box/config.h` and change:
+3. In the `box/` folder, copy `config.example.h` to a new file called `config.h`. Open `config.h` and change:
    - `BOX_ID` — give each box a different name, like `BOX_01`, `BOX_02`
    - `PI_HOST` — the network address of your Raspberry Pi, from the Pi build guide
    - `HMAC_SECRET` — the same secret code you set on the Pi
@@ -81,7 +81,7 @@ The first time a box turns on, it doesn't know your WiFi password yet, so it cre
 
 ## Step 7 — Test it
 
-Open the scoreboard website on the Pi and look for your box in the list — it should appear within about 30 seconds. Then hold a blank NFC card near the card reader. The box should:
+Open the scoreboard website on the Pi and look for your box in the list — it should appear within about 30 seconds. Then hold a new NFC card near the card reader. The box should offer to register it (choose a team with the button, tap again to confirm). Then it should:
 - flash its lights
 - ask you (through the speaker) to choose a team
 - register the card once you confirm a team

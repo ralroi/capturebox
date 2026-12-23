@@ -4,7 +4,7 @@ This folder contains the software ("firmware") that runs on each game box. See `
 
 ## Board
 
-Adafruit Feather ESP32 V2 (8MB flash)
+Adafruit Feather ESP32 V2 (8MB flash). For a test setup on a Waveshare ESP32-C6, see `docs/esp32_c6_test_setup.md` (uses `config_esp32c6.example.h`).
 
 ## Before uploading
 
@@ -27,6 +27,8 @@ Adafruit Feather ESP32 V2 (8MB flash)
    ```
 3. **Tools → Board → Boards Manager**, search `esp32`, install **esp32 by Espressif Systems** (version 3.x).
 4. **Tools → Board**, select **Adafruit Feather ESP32 V2**.
+5. **Tools → Partition Scheme**, select **8M with spiffs (3MB APP/1.5MB SPIFFS)** or **Huge APP**. The default scheme is too small and gives "Sketch too big".
+6. **Tools → USB CDC On Boot**, select **Enabled** (otherwise the Serial Monitor stays empty).
 
 ## Required libraries
 
@@ -54,4 +56,37 @@ See the "Game sounds" section of the main build guide for the full numbering tab
 
 The first time a box turns on, it creates its own temporary WiFi network so you can give it your home WiFi details. Look for a network named `CaptureBox-<your box id>` and connect to it — a setup page should open automatically.
 
-To reset the WiFi settings later, hold down the board's built-in button while it powers on.
+## Button (BTN_2, GPIO 4)
+
+| Press | What happens |
+|---|---|
+| Short press (under 1 s) | Box speaks the "how to play" instructions. While a blank card is being registered, it picks the next faction instead |
+| Hold 2.5–6.5 s, then release | Opens the setup WiFi network `CaptureBox-<id>` for 2 minutes. The box keeps running meanwhile. A short press closes it early |
+| Hold 8 s, release, wait ~2 s, hold 4 s | Restarts the box (nothing is erased). Timing has a tolerance, so it does not need to be exact |
+
+Timing values can be changed in `config.h` (`BTN_*` constants).
+
+**Button LED (optional):** set `BTN_LED_PIN` in `config.h` and wire it as in `docs/wiring.md`. It blinks slowly while a card is being registered and is on while the button is pressed.
+
+## Important before going outside
+
+`config.example.h` uses WiFi thresholds of -65 / -80 dBm. If you relaxed them for bench testing, set them back before outdoor use.
+
+## How cards work
+
+**Cards are never written to.** A card is recognised only by its ID. The Pi keeps the master list (card ID → team). Every box keeps its own copy of that list, so scanning also works with no connection. The Pi sends changes to the boxes over WiFi or LoRa (a few cards per heartbeat; a new box catches up automatically).
+
+Any NFC card or tag works, including locked ones, as long as it has a fixed ID. Bank cards, and anything else that talks the "ISO 14443-4" protocol (most phones, DESFire), are recognised and ignored. If you really want to use such cards, set `#define REJECT_ISO14443_4 0` in `config.h`. Most phones cannot be used, because they show a random ID every time.
+
+### Registering a new card (on any box)
+
+1. Tap the new card on a box. The box says the card is new and offers the first team (Blue).
+2. Press the button briefly to go to the next team. Each press shows and says the next one.
+3. Tap the same card again to confirm.
+
+The box can use the card straight away, and the Pi shares it with all other boxes. You can also add cards on the Pi dashboard (Cards page) by typing the ID, for example `04-D4-C6-A8-8C-26-81`. The ID is shown in the box's serial log when the card is scanned.
+
+### Changing a card's team
+
+- On the Pi dashboard: Cards page, register the same ID again with the new team. It reaches the boxes within a heartbeat or two.
+- On a box: with **no game running**, hold the button while tapping the card, then choose the team as above.

@@ -1,0 +1,7 @@
+{# File version: 1 #}
+{# How the last message of a box reached the Pi, with the signal of that connection #}
+{% macro connection(b) -%}
+  {%- if b.comms_mode == 'w' -%}📶 WiFi{% if b.wifi_rssi %} {{ b.wifi_rssi }} dBm{% endif %}
+  {%- elif b.comms_mode in ('l', 'lf') -%}📡 LoRa{% if b.comms_mode == 'lf' %} (forced){% endif %}{% if b.rssi %} {{ b.rssi }} dBm{% endif %}
+  {%- else -%}—{%- endif -%}
+{%- endmacro %}

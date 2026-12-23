@@ -1,3 +1,4 @@
+// File version: 1
 // =============================================================
 //  CaptureBox — settings.h
 //  Runtime settings stored in NVS flash
@@ -110,7 +111,7 @@ bool settingsApply(JsonVariant doc) {
     if (doc["rssi_p"].is<int>()) { S.rssiPoor    = doc["rssi_p"];          changed=true; }
     if (doc["wifi_m"].is<int>()) { S.wifiMode    = doc["wifi_m"];          changed=true; }
     if (!doc["game"].isNull())   {
-        S.gameActive = (String(doc["game"].as<const char*>()) == "on");
+        { String g = String(doc["game"].as<const char*>()); S.gameActive = (g == "on" || g == "active"); }
         changed=true;
     }
     if (!doc["scn"].isNull())    {

@@ -28,6 +28,8 @@ Building this requires basic electronics (soldering) and some computer setup. It
 2. Build the Raspberry Pi following [`docs/build_the_pi.md`](docs/build_the_pi.md).
 3. Build one game box following [`docs/build_a_box.md`](docs/build_a_box.md).
 4. Use [`docs/wiring.md`](docs/wiring.md) as your wiring reference while soldering.
+5. Game modes: [`docs/scenarios.md`](docs/scenarios.md). Problems: [`docs/troubleshooting.md`](docs/troubleshooting.md).
+6. Optional: remote access with [`docs/tailscale_setup.md`](docs/tailscale_setup.md), public scoreboard with [`docs/public_deployment.md`](docs/public_deployment.md), reinstall test with [`docs/fresh_install_checklist.md`](docs/fresh_install_checklist.md).
 
 ## Folder guide
 
@@ -43,3 +45,8 @@ capturebox/
 ## Credit
 
 Built as a hobby project. Feel free to build your own, change it, and share it — see `LICENSE` for the exact terms.
+
+
+See also: [Running and cleaning up games](docs/game_management.md) (maintenance, saved scores, alerts).
+
+Versions and history: see [CHANGELOG.md](CHANGELOG.md). Rules for working on the project: [CLAUDE.md](CLAUDE.md).

@@ -1,3 +1,4 @@
+# File version: 1
 """CaptureBox — Discord Notifications (optional, non-blocking)"""
 import requests, logging, threading
 from database import get_setting

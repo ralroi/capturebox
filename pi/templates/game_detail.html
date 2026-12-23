@@ -1,0 +1,99 @@
+{# File version: 2 #}
+{% extends "base.html" %}
+{% block title %}{{ game.name }} — CaptureBox{% endblock %}
+{% macro hm(m) %}{{ '%d'|format(m // 60) }}h {{ '%02d'|format(m % 60) }}m{% endmacro %}
+{% block content %}
+<div class="page-header">
+  <h1>{{ game.name }}</h1>
+  <a href="{{ url_for('game_control') }}" class="btn btn-sm">← Game Control</a>
+</div>
+
+<div class="card">
+  <h2 class="card-title">Result</h2>
+  <p class="small text-muted">
+    {{ game.scenario_name or '' }} · {{ game.started_at[:16] if game.started_at else '—' }}
+    to {{ 'now (running)' if game.status == 'active' else (game.ended_at[:16] if game.ended_at else '—') }}
+  </p>
+  {% if game.stats %}
+  <p style="margin:12px 0">
+    Winner: <strong>{{ game.winner_name or 'Nobody' }}</strong> ·
+    {{ hm(game.stats.minutes) }} played ·
+    {{ game.stats.cards }} cards played ({{ game.stats.registered }} registered) ·
+    {{ game.stats.captures }} captures · {{ game.stats.scans }} scans ·
+    {{ game.stats.boxes }} boxes captured
+  </p>
+  <table>
+    <thead><tr><th>Team</th><th>Total time</th><th>Captures</th><th>Cards played</th><th>Cards registered</th></tr></thead>
+    <tbody>
+      {% for t in game.stats.teams %}
+      <tr><td><span style="color:{{ t.color_hex }}">●</span> {{ t.name }}</td>
+        <td><strong>{{ hm(t.minutes) }}</strong></td><td>{{ t.captures }}</td>
+        <td>{{ t.cards }}</td><td>{{ t.registered }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  {% if game.status == 'active' %}
+  <table style="margin:12px 0">
+    <thead><tr><th>Team</th><th>Time so far</th><th>Boxes held</th></tr></thead>
+    <tbody>
+      {% for s in scores %}
+      <tr><td><span style="color:{{ s.color_hex }}">●</span> {{ s.name }}</td>
+        <td><strong>{{ hm(s.minutes_owned) }}</strong></td><td>{{ s.boxes_held }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  <p class="text-muted">{{ 'The result is stored when the game ends.' if game.status == 'active' else 'No result was stored for this game.' }}</p>
+  {% endif %}
+</div>
+
+{% if game.has_details %}
+<div class="card" style="margin-top:20px">
+  <h2 class="card-title">Players</h2>
+  <table>
+    <thead><tr><th>Player</th><th>Team</th><th>Captures</th><th>Scans</th></tr></thead>
+    <tbody>
+      {% for p in players %}
+      <tr><td>{{ p.player_name or p.uid }}</td>
+        <td><span style="color:{{ p.color_hex }}">●</span> {{ p.faction_name }}</td>
+        <td>{{ p.captures }}</td><td>{{ p.scans }}</td></tr>
+      {% else %}<tr><td colspan="4" class="empty">No players</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="card" style="margin-top:20px">
+  <h2 class="card-title">Captures</h2>
+  <table>
+    <thead><tr><th>Box</th><th>Team</th><th>From</th><th>Until</th><th>Time</th></tr></thead>
+    <tbody>
+      {% for o in periods %}
+      <tr><td>{{ o.box_name }}</td>
+        <td><span style="color:{{ o.color_hex }}">●</span> {{ o.faction_name }}</td>
+        <td class="small text-muted">{{ o.started_at[:16] }}</td>
+        <td class="small text-muted">{{ o.ended_at[:16] if o.ended_at else 'now' }}</td>
+        <td>{{ hm(o.minutes) }}</td></tr>
+      {% else %}<tr><td colspan="5" class="empty">No captures</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+{% if game.status != 'active' %}
+<div class="card" style="margin-top:20px">
+  <h2 class="card-title">Remove</h2>
+  <p class="text-muted small" style="margin-bottom:12px">A backup is made first.</p>
+  <form method="post" action="{{ url_for('game_remove', game_id=game.id) }}"
+        style="display:flex;flex-wrap:wrap;gap:10px">
+    {% if game.has_details %}
+    <button name="what" value="details" class="btn btn-warning"
+            onclick="return confirm('Remove the players, captures and events of this game? The result is kept.')">
+      Remove details, keep result</button>
+    {% endif %}
+    <button name="what" value="all" class="btn btn-danger"
+            onclick="return confirm('Remove this game completely, including its result?')">
+      Remove game completely</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

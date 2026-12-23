@@ -1,3 +1,4 @@
+# File version: 1
 """
 CaptureBox — NFC Admin Tool (RC522 on Pi)
 Run standalone: python nfc_admin.py

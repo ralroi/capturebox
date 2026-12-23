@@ -1,0 +1,71 @@
+{# File version: 2 #}
+{% extends "base.html" %}
+{% block title %}Maintenance — CaptureBox{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Maintenance</h1></div>
+
+{% if game_running %}
+<div class="alert-banner alert-critical" style="cursor:default;display:block">
+  ⛔ A game is running or paused. End the game first — clean-up actions are locked until then.
+</div>
+{% endif %}
+
+<div class="card" style="margin-bottom:20px">
+  <h2 class="card-title">What is stored now</h2>
+  <p>
+    <strong>{{ counts.cards }}</strong> cards ·
+    <strong>{{ counts.events }}</strong> events ·
+    <strong>{{ counts.ownership }}</strong> ownership records ·
+    <strong>{{ counts.games }}</strong> games ·
+    <strong>{{ counts.boxes }}</strong> boxes
+  </p>
+  <p class="text-muted small">When a game ends, its result is stored, so you can still see it after cleaning. A backup is made on the Pi before every action below.</p>
+  <a class="btn btn-primary" href="{{ url_for('maintenance_backup') }}">⬇ Download a backup of the database</a>
+  <span class="text-muted small"> — a copy for your own computer.</span>
+</div>
+
+<p class="text-muted small" style="margin-bottom:12px">
+  To remove just one game, open it from <a href="{{ url_for('game_control') }}">Game Control</a>.
+</p>
+
+<div class="maint-grid">
+
+  <div class="card danger-zone">
+    <h2 class="card-title">🧼 Start a clean game</h2>
+    <p>Removes <strong>all cards</strong>, clears events and box ownership, and sets every box to neutral.
+       <strong>Keeps</strong> old games and their saved scores, and your boxes.</p>
+    <form method="post" action="{{ url_for('maintenance_action', action='new_game') }}">
+      <input class="input" name="confirm" placeholder="Type DELETE" autocomplete="off" {% if game_running %}disabled{% endif %}>
+      <button class="btn btn-danger" {% if game_running %}disabled{% endif %}>Clean for a new game</button>
+    </form>
+  </div>
+
+  <div class="card danger-zone">
+    <h2 class="card-title">🃏 Remove all cards</h2>
+    <p>Players have to register their cards again (tap a card on a box). The boxes forget the cards too.</p>
+    <form method="post" action="{{ url_for('maintenance_action', action='cards') }}">
+      <input class="input" name="confirm" placeholder="Type DELETE" autocomplete="off" {% if game_running %}disabled{% endif %}>
+      <button class="btn btn-danger" {% if game_running %}disabled{% endif %}>Remove all cards</button>
+    </form>
+  </div>
+
+  <div class="card danger-zone">
+    <h2 class="card-title">📜 Clear events and ownership</h2>
+    <p>Deletes the detailed scan log and who-owned-what history. Saved game scores, cards and games stay.</p>
+    <form method="post" action="{{ url_for('maintenance_action', action='activity') }}">
+      <input class="input" name="confirm" placeholder="Type DELETE" autocomplete="off" {% if game_running %}disabled{% endif %}>
+      <button class="btn btn-danger" {% if game_running %}disabled{% endif %}>Clear events</button>
+    </form>
+  </div>
+
+  <div class="card danger-zone">
+    <h2 class="card-title">🗑 Delete game history</h2>
+    <p>Deletes all games <strong>with</strong> their results, players, captures and events. Cards and boxes stay. Use this only if you do not want any old results.</p>
+    <form method="post" action="{{ url_for('maintenance_action', action='games') }}">
+      <input class="input" name="confirm" placeholder="Type DELETE" autocomplete="off" {% if game_running %}disabled{% endif %}>
+      <button class="btn btn-danger" {% if game_running %}disabled{% endif %}>Delete game history</button>
+    </form>
+  </div>
+
+</div>
+{% endblock %}

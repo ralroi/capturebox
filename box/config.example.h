@@ -1,5 +1,6 @@
+// File version: 1
 // =============================================================
-//  CaptureBox — config.h
+//  CaptureBox — config.example.h  (copy to config.h and edit)
 //  Board: Adafruit ESP32 Feather V2 (8MB flash, 2MB PSRAM)
 //  Firmware v3.1.0
 //
@@ -20,12 +21,12 @@
 #define BOX_ID          "BOX_01"
 #define LORA_ADDRESS    1
 #define FIRMWARE_VER    "3.1.0"
-#define HMAC_SECRET     "changeme123"
+#define HMAC_SECRET     "change-this-secret"   // MUST match HMAC_SECRET in pi/cb_config.py
 
 // -------------------------------------------------------------
 //  NETWORK
 // -------------------------------------------------------------
-#define PI_HOST         "10.0.0.29"
+#define PI_HOST         "192.168.x.x"          // your Raspberry Pi's IP address
 #define PI_PORT         5000
 #define AP_NAME         "CaptureBox-" BOX_ID
 #define AP_PASSWORD     "capturebox"
@@ -43,7 +44,7 @@
 
 // -------------------------------------------------------------
 //  PINS — PN532 NFC (I²C, marked SDA/SCL on Feather silk)
-//  DIP switches: both OFF for I²C mode
+//  DIP switches (Elechouse PN532): channel 1 ON, channel 2 OFF = I²C mode
 //  Polling mode — IRQ pin not used
 // -------------------------------------------------------------
 #define NFC_SDA         22    // SDA
@@ -71,7 +72,40 @@
 //  GPIO 4  = A5, supports INPUT_PULLUP
 // -------------------------------------------------------------
 #define BTN_1           38    // Onboard button — hold at boot = WiFi reset
-#define BTN_2           4     // Optional external button
+#define BTN_2           4     // Optional external button — wake/howto/config/reset
+
+// Optional LED inside the button. -1 = no button LED.
+// Wire GPIO -> 1 kΩ -> NPN transistor base (2N2222 / BC547), emitter to GND,
+// LED minus to the collector (see docs/wiring.md). Suggested free pin: 13
+#define BTN_LED_PIN     -1
+
+// After a scan the LED ring stays completely full for this many seconds,
+// then slowly drains until the box is lost (the decay time set on the Pi).
+#define DECAY_GRACE_SEC 30
+
+// Colour change when a team captures a box (milliseconds).
+// Blue: LEDs light up one after the other. Yellow: slow fade. Green: LEDs swap one by one.
+// Red: blinks TR_RED_BLINKS times between red and the old colour.
+#define TR_BLUE_MS      2000
+#define TR_YELLOW_MS    20000
+#define TR_GREEN_MS     20000
+#define TR_RED_BLINKS   3
+
+// Button timing (ms) — used by the multi-stage button handler in the .ino
+#define BTN_SHORT_MIN_MS       50     // debounce minimum
+#define BTN_SHORT_MAX_MS       1000   // short press = "how to play" explanation
+
+#define BTN_PORTAL_MIN_MS      2500   // single hold ~3s = open config portal
+#define BTN_PORTAL_MAX_MS      6500
+
+#define BTN_RESET1_MIN_MS      7000   // reset sequence step 1: hold ~8s
+#define BTN_RESET1_MAX_MS      9500
+
+#define BTN_RESET_GAP_MIN_MS   1200   // reset sequence step 2: release ~2s
+#define BTN_RESET_GAP_MAX_MS   3000
+
+#define BTN_RESET2_MIN_MS      3000   // reset sequence step 3: hold ~4s -> reboot
+#define BTN_RESET2_MAX_MS      5500
 
 // -------------------------------------------------------------
 //  BATTERY — Feather V2 internal battery monitor
@@ -103,10 +137,10 @@
 #define DEFAULT_HB_SEC          30
 #define DEFAULT_LORA_POWER      14
 
-// WiFi thresholds — relaxed for indoor testing
-// Restore to -65 / -80 before outdoor deployment
-#define WIFI_RSSI_GOOD  -95
-#define WIFI_RSSI_POOR  -100
+// WiFi signal thresholds (dBm). Boxes switch to LoRa when WiFi is weak.
+// For indoor bench testing you can relax these to -95 / -100.
+#define WIFI_RSSI_GOOD  -65
+#define WIFI_RSSI_POOR  -80
 #define WIFI_CHECK_MS   300000UL
 
 enum CommsMode { MODE_WIFI, MODE_LORA, MODE_LORA_FORCED };

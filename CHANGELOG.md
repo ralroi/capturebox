@@ -1,0 +1,51 @@
+# CaptureBox change log
+
+How this works: every source file starts with a line `File version: N`. When you change a file,
+raise its number by 1 (`python3 tools/versions.py bump <file>` or `python3 tools/versions.py changed`)
+and add a line below. The box firmware version is in `box/version.h`, the Pi version in `pi/version.py`.
+Newest entry on top.
+
+## Pi 1.1.0 / Box 1.0.4 — 2026-12-23
+
+1.0.0 merged with the changes made directly on the Pi and on BOX_01.
+
+### Pi
+- **Every capture, event and player belongs to one game** (`game_id`), so one game can be removed on its own: only the details, or the result too. Replaces the time-window scores and the `game_results` table of 1.0.0; results are in `games.stats`. (`database.py`, `app.py`, `game_detail.html`, `game_control.html`)
+- **Stored result has more in it:** cards played and registered, time per team, captures, scans, boxes.
+- **Maintenance page** uses the same clean-up code, is also locked while a game is paused, and makes a backup on the Pi before every action. The downloaded backup no longer leaves a copy in `/tmp`. (`maintenance.html`)
+- **Box commands over WiFi:** at most 4 per check-in, no outdated start/stop, settings per box. (`app.py`)
+- **Time per team fixed:** a box that times out over WiFi, a quick recapture and a takeover over LoRa now count correctly. (`app.py`, `lora_receiver.py`)
+- **Boxes page** shows WiFi or LoRa with the signal, and the box firmware version. (`_signal.html`, `boxes.html`, `box_events.html`, `dashboard.html`)
+- Horizontal menu, coloured leaderboard podium, and readable links, buttons and input fields. (`style.css`, `leaderboard.html`)
+
+### Box
+- The WiFi heartbeat also sends the firmware version, connection and signal. (`wifi_comms.h`)
+- Colour changes no longer cancelled by an older clock value; blue takes 4 s, red blinks 5 times. (`leds.h`)
+- Contains the 1.0.0 fix that skips LoRa resends without a LoRa radio. (`lora_comms.h`)
+
+## 1.0.0 — 2026-12-23  (first versioned release; all files start at File version 1)
+
+This release collects all work since the first public upload (August 2026).
+
+### Box
+- **Cards are identified by their ID only.** Nothing is written to cards any more. The Pi keeps the master list, every box keeps a copy (up to 250 cards) and the Pi syncs changes over WiFi and LoRa. New cards are registered on any box: tap, press the button to choose a team, tap again. (`cards.h`, `nfc.h`, `comms.h`, `wifi_comms.h`, `capturebox_firmware.ino`)
+- **Bank cards, phones and other ISO 14443-4 cards are rejected** (SAK check); random 4-byte IDs too. (`nfc.h`)
+- **LED ring:** stays full for 30 s after a scan, then drains slowly with a smooth fade. (`capturebox_firmware.ino`, `leds.h`)
+- **Capture colour changes** (non-blocking): blue wipes in 2 s, red blinks 3 times, yellow fades over 20 s, green swaps LEDs one by one over 20 s. (`leds.h`)
+- **Sound and light are synchronised:** blue/red start the light with the "captured" line; yellow/green speak the "captured" line when their 20 s change is complete. (`capturebox_firmware.ino`, `leds.h`, `audio.h`)
+- **Sound queue:** lines can be queued behind the current one; system tracks play by file name (`playMp3Folder`). (`audio.h`)
+- **WiFi:** commands from the Pi (game start/stop, reboot, settings...) now reach boxes on WiFi; game flag accepts "on" and "active"; non-blocking setup portal. (`wifi_comms.h`, `settings.h`)
+- **Registration fixes:** timeout bug that cancelled registration at once; button picks the team. (`capturebox_firmware.ino`)
+- **Button LED** (optional, `BTN_LED_PIN`). (`capturebox_firmware.ino`)
+- **ESP32-C6 support**, own HMAC without mbedtls helper, LoRa resend spam fixed. (`config_esp32c6.example.h`, `comms.h`, `lora_comms.h`)
+
+### Pi
+- **Scores per game**, saved results when a game ends, game detail page, only one game active at a time. (`database.py`, `app.py`, templates)
+- **Maintenance page:** clean for a new game, remove all cards, clear events, delete game history, download a database backup. (`app.py`, `database.py`, `templates/maintenance.html`)
+- **Alerts:** banner and pop-ups for offline boxes, low battery, weak signal, stolen box, Pi disk/temperature. (`alerts.py`, `static/js/alerts.js`, `templates/base.html`)
+- **Card table sync** to the boxes (change log, WiFi and LoRa). Pi decides the team of a card. (`database.py`, `app.py`, `lora_receiver.py`)
+- Fixes: scenario seed crash on a fresh install, box foreign-key crash when a new box registers a card first, registration no longer starts the rescan cooldown, signature check on card registration.
+- The Pi's own RC522 scanner page is hidden (it shows a different ID than the boxes).
+
+### Docs
+- Wiring: button LED, corrected PN532 DIP switches; new `docs/game_management.md`; this change log; `CLAUDE.md` working rules.

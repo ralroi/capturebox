@@ -1,8 +1,9 @@
+# File version: 2
 """
 CaptureBox — app.py
 Complete Flask web application — all routes
 """
-from flask import Flask, render_template, jsonify, request, redirect, url_for, flash
+from flask import Flask, render_template, jsonify, request, redirect, url_for, flash, send_file
 import json
 import sqlite3
 import hmac
@@ -14,12 +15,19 @@ from database import (
     get_factions, get_faction_player_counts, get_blocked_factions,
     get_all_boxes, get_box, upsert_box, mark_box_stolen,
     get_card, get_all_cards, register_card, reset_card, block_card,
+    card_sync_chunk, norm_uid,
     get_faction_scores, get_player_leaderboard, get_box_usage_stats,
     get_recent_events, log_event, queue_command, ack_command,
     get_current_owner, end_ownership, start_ownership,
     update_box_heartbeat, update_card_seen, check_cooldown,
-    trim_box_events, get_pending_commands
+    trim_box_events, get_pending_commands,
+    finish_active_game, clean_game_data, start_game, active_game_id, box_lost,
+    get_games, get_game_details, remove_game, get_scoreboard_game,
+    count_data, remove_all_cards, delete_game_history,
+    get_box_cfg, set_box_cfg, clear_box_cfgs, all_box_cfg_keys
 )
+from alerts import get_alerts
+from version import APP_VERSION
 from discord_notify import notify_discord
 
 app = Flask(__name__)
@@ -38,9 +46,9 @@ def verify_sig(data):
     expected = hmac.new(HMAC_SECRET, msg.encode(), hashlib.sha256).hexdigest()[:8]
     return hmac.compare_digest(str(data.get('sig','')), expected)
 
-def build_cfg_payload():
-    """Compact settings payload pushed to boxes."""
-    return {
+def build_cfg_payload(box_id=None):
+    """Compact settings payload pushed to boxes, with the box's own settings if given."""
+    cfg = {
         'vol':      int(get_setting('volume_default',   20)),
         'sil_f':    int(get_setting('silent_from',      22)),
         'sil_u':    int(get_setting('silent_until',      8)),
@@ -56,11 +64,44 @@ def build_cfg_payload():
         'wifi_m':   int(get_setting('wifi_mode',        0)),
         'game':     'on' if game_status() == 'active' else 'off',
     }
+    if box_id:
+        cfg.update(get_box_cfg(box_id))
+    return cfg
+
+WIFI_CMD_MAX = 4      # WIFI_CMD_Q in the firmware: a box drops anything beyond this
+
+def take_wifi_commands(box_id):
+    """Next pending commands for a check-in reply, in the format the firmware reads:
+    {"b": box, "c": command, ...values}. Only what is really sent is acked."""
+    out, cfg_sent = [], False
+    for row in get_pending_commands(box_id) + get_pending_commands('ALL'):
+        cmd = row['command']
+        # The reply itself already tells the box whether the game runs, so an old
+        # start/stop would only confuse it. Settings are sent once, up to date.
+        if (cmd == 'goff' or (cmd == 'gon' and game_status() != 'active')
+                or (cmd == 'cfg' and cfg_sent)):
+            ack_command(row['id'])
+            continue
+        if len(out) >= WIFI_CMD_MAX:
+            break
+        if cmd == 'cfg':
+            values = build_cfg_payload(box_id)
+            values.pop('game')
+            cfg_sent = True
+        else:
+            values = json.loads(row['payload'] or '{}')
+        out.append({**values, 'b': box_id, 'c': cmd})
+        ack_command(row['id'])
+        if cmd == 'rbt':
+            break                 # the box restarts: send the rest next time
+    return out
 
 @app.context_processor
 def inject_globals():
     return {
         'game_status': game_status(),
+        'current_game': get_scoreboard_game(),
+        'app_version': APP_VERSION,
         'factions': get_factions(),
         'now': datetime.utcnow().strftime('%H:%M:%S')
     }
@@ -81,7 +122,7 @@ def dashboard():
 # =============================================================
 @app.route('/leaderboard')
 def leaderboard():
-    return render_template('leaderboard.html',
+    return render_template('leaderboard.html', game=get_scoreboard_game(),
         scores=get_faction_scores(),
         players=get_player_leaderboard(),
         usage=get_box_usage_stats())
@@ -131,25 +172,41 @@ def box_edit(box_id):
 @app.route('/boxes/<box_id>/command', methods=['POST'])
 def box_command(box_id):
     cmd = request.form.get('command')
-    payload = {}
-    if cmd == 'set_volume':
-        payload = {'vol': int(request.form.get('volume',20))}
-    elif cmd == 'set_brightness':
-        payload = {'bri_a': int(request.form.get('brightness',80))}
-    elif cmd == 'activate':
-        upsert_box(box_id, active=1)
-    elif cmd == 'deactivate':
-        upsert_box(box_id, active=0)
-    elif cmd == 'mark_stolen':
-        mark_box_stolen(box_id, True)
-    elif cmd == 'clear_stolen':
-        mark_box_stolen(box_id, False)
-    elif cmd == 'reset_ownership':
-        end_ownership(box_id)
-        log_event(box_id, None, None, 'admin_reset', 'Reset by admin')
-    queue_command(box_id, cmd, payload if payload else None)
-    flash(f'Command "{cmd}" queued for {box_id}','success')
-    return redirect(url_for('boxes'))
+    targets = [b['box_id'] for b in get_all_boxes()] if box_id == 'ALL' else [box_id]
+    for t in targets:
+        if cmd == 'set_volume':
+            values = {'vol': int(request.form.get('volume',20))}
+            set_box_cfg(t, values)
+            queue_command(t, 'cfg', values)
+        elif cmd == 'set_brightness':
+            values = {'bri_a': int(request.form.get('brightness',80))}
+            set_box_cfg(t, values)
+            queue_command(t, 'cfg', values)
+        elif cmd == 'activate':
+            upsert_box(t, active=1)
+            queue_command(t, 'act')
+        elif cmd == 'deactivate':
+            upsert_box(t, active=0)
+            queue_command(t, 'dact')
+        elif cmd == 'reboot':
+            queue_command(t, 'rbt')
+        elif cmd == 'reset_ownership':
+            end_ownership(t)
+            log_event(t, None, None, 'admin_reset', 'Reset by admin')
+            queue_command(t, 'rst')
+            if game_status() != 'active':
+                queue_command(t, 'dact')     # back to idle: no game is running
+        elif cmd in ('mark_stolen', 'clear_stolen'):
+            # Only registered on the Pi: the firmware has no command for it.
+            mark_box_stolen(t, cmd == 'mark_stolen')
+        else:
+            flash(f'Unknown command "{cmd}"','error')
+            return redirect(url_for('boxes'))
+    if cmd in ('mark_stolen', 'clear_stolen'):
+        flash(f'{box_id} updated','success')
+    else:
+        flash(f'Command "{cmd}" queued for {box_id}','success')
+    return redirect(url_for('game_control' if box_id == 'ALL' else 'boxes'))
 
 @app.route('/boxes/<box_id>/events')
 def box_events(box_id):
@@ -172,6 +229,7 @@ def box_power_settings(box_id):
         'hb':       int(request.form.get('heartbeat_sec', 30)),
         'wifi_m':   int(request.form.get('wifi_mode',      0)),
     }
+    set_box_cfg(box_id, payload)
     queue_command(box_id, 'cfg', payload)
     flash(f'Power settings queued for {box_id}','success')
     return redirect(url_for('boxes'))
@@ -195,6 +253,7 @@ def box_wifi_credentials(box_id):
 @app.route('/boxes/<box_id>/wifi_mode', methods=['POST'])
 def box_wifi_mode(box_id):
     mode = int(request.form.get('mode', 0))
+    set_box_cfg(box_id, {'wifi_m': mode})
     queue_command(box_id, 'wmode', {'m': mode})
     labels = {0:'Auto',1:'WiFi forced',2:'LoRa forced'}
     flash(f'{box_id} → {labels.get(mode,"?")} mode queued','success')
@@ -213,6 +272,7 @@ def broadcast_power():
         'wifi_m':   int(request.form.get('wifi_mode',      0)),
         'vol':      int(request.form.get('volume',        20)),
     }
+    clear_box_cfgs()
     queue_command('ALL','cfg',payload)
     for k,v in [('bri_active',payload['bri_a']),('bri_idle',payload['bri_i']),
                 ('bri_sleep',payload['bri_s']),('dim_idle_sec',payload['dim_i']),
@@ -326,24 +386,17 @@ def game_control():
     with get_db() as con:
         scenarios = [dict(r) for r in
             con.execute("SELECT * FROM scenarios ORDER BY id").fetchall()]
-        games = [dict(r) for r in con.execute("""
-            SELECT g.*, s.name as scenario_name FROM games g
-            LEFT JOIN scenarios s ON g.scenario_id=s.id
-            ORDER BY g.id DESC LIMIT 10
-        """).fetchall()]
     return render_template('game_control.html',
-        scenarios=scenarios, games=games, current_status=game_status())
+        scenarios=scenarios, games=get_games(), current_status=game_status())
 
 @app.route('/game/start', methods=['POST'])
 def game_start():
     scenario_id = int(request.form.get('scenario_id',1))
     game_name   = request.form.get('game_name',
                   f'Game {datetime.utcnow().strftime("%Y%m%d")}')
-    with get_db() as con:
-        con.execute("""
-            INSERT INTO games (scenario_id,name,started_at,status)
-            VALUES (?,?,datetime('now'),'active')
-        """, (scenario_id, game_name))
+    if active_game_id():
+        finish_active_game()            # e.g. a paused game: store its result first
+    start_game(scenario_id, game_name)
     set_setting('game_status','active')
     cfg = build_cfg_payload()
     cfg['game'] = 'on'
@@ -355,17 +408,48 @@ def game_start():
 
 @app.route('/game/stop', methods=['POST'])
 def game_stop():
-    with get_db() as con:
-        con.execute("""
-            UPDATE games SET ended_at=datetime('now'),status='finished'
-            WHERE status='active'
-        """)
+    winner = finish_active_game() or 'Nobody'
     set_setting('game_status','stopped')
-    queue_command('ALL','goff',{})
-    scores = get_faction_scores()
-    winner = scores[0]['name'] if scores else 'Unknown'
     notify_discord(f'🏁 Game ended! Winner: **{winner}**')
-    flash('Game stopped','warning')
+    flash(f'Game ended. Winner: {winner}. The result is stored in the game history.','warning')
+    return redirect(url_for('game_control'))
+
+@app.route('/game/clean', methods=['POST'])
+def game_clean():
+    try:
+        r = clean_game_data(remove_cards=request.form.get('remove_cards') == '1')
+    except ValueError as e:
+        flash(str(e),'error')
+        return redirect(url_for('game_control'))
+    msg = f"Game data cleaned: {r['captures']} captures and {r['events']} events removed"
+    if r['cards']:
+        msg += f", {r['cards']} cards removed"
+    flash(f"{msg}. Backup: {r['backup']}",'success')
+    return redirect(url_for('game_control'))
+
+@app.route('/games/<int:game_id>')
+def game_detail(game_id):
+    game = next((g for g in get_games() if g['id'] == game_id), None)
+    if not game:
+        flash('Game not found','error')
+        return redirect(url_for('game_control'))
+    players, periods = get_game_details(game_id)
+    return render_template('game_detail.html', game=game, players=players, periods=periods,
+                           scores=get_faction_scores(game_id))
+
+@app.route('/games/<int:game_id>/remove', methods=['POST'])
+def game_remove(game_id):
+    what = request.form.get('what')
+    if what not in ('details', 'all'):
+        flash('Choose what to remove','error')
+        return redirect(url_for('game_control'))
+    try:
+        name, backup = remove_game(game_id, keep_result=(what == 'details'))
+    except ValueError as e:
+        flash(str(e),'error')
+        return redirect(url_for('game_control'))
+    text = 'Details removed, result kept' if what == 'details' else 'Game and result removed'
+    flash(f'{name}: {text}. Backup: {backup}','success')
     return redirect(url_for('game_control'))
 
 @app.route('/game/pause', methods=['POST'])
@@ -374,6 +458,63 @@ def game_pause():
     queue_command('ALL','gpause',{})
     flash('Game paused','warning')
     return redirect(url_for('game_control'))
+
+# =============================================================
+#  MAINTENANCE — clean up between games
+# =============================================================
+def _confirmed():
+    return request.form.get('confirm','').strip().upper() == 'DELETE'
+
+@app.route('/maintenance')
+def maintenance():
+    return render_template('maintenance.html', counts=count_data(),
+                           game_running=(game_status() != 'stopped'))
+
+@app.route('/maintenance/<action>', methods=['POST'])
+def maintenance_action(action):
+    if action not in ('cards','activity','games','new_game'):
+        return redirect(url_for('maintenance'))
+    if not _confirmed():
+        flash('Type DELETE in the box to confirm.','error')
+        return redirect(url_for('maintenance'))
+    try:                                  # refused while a game is running or paused
+        if action == 'cards':
+            n, backup = remove_all_cards()
+            msg = f'{n} cards removed. Boxes forget them within a heartbeat or two'
+        elif action == 'games':
+            n, backup = delete_game_history()
+            msg = f'{n} games deleted, with their results and details'
+        else:
+            r = clean_game_data(remove_cards=(action == 'new_game'))
+            backup = r['backup']
+            msg = f"{r['captures']} captures and {r['events']} events removed"
+            if action == 'new_game':
+                msg += f", {r['cards']} cards removed"
+            msg += '. Stored results were kept'
+    except ValueError as e:
+        flash(str(e),'error')
+        return redirect(url_for('maintenance'))
+    flash(f'{msg}. Backup: {backup}','success')
+    return redirect(url_for('maintenance'))
+
+@app.route('/maintenance/backup')
+def maintenance_backup():
+    import io
+    from database import DB_PATH
+    src, mem = sqlite3.connect(DB_PATH), sqlite3.connect(':memory:')
+    try:
+        src.backup(mem)
+        data = mem.serialize()
+    finally:
+        src.close(); mem.close()
+    stamp = datetime.utcnow().strftime('%Y%m%d-%H%M%S')
+    return send_file(io.BytesIO(data), as_attachment=True, mimetype='application/octet-stream',
+                     download_name=f'capturebox-backup-{stamp}.db')
+
+@app.route('/api/v1/alerts')
+def api_alerts():
+    return jsonify({'alerts': get_alerts(),
+                    'time': datetime.utcnow().strftime('%H:%M:%S')})
 
 # =============================================================
 #  SETTINGS
@@ -390,6 +531,7 @@ def settings():
             val = request.form.get(key)
             if val is not None:
                 set_setting(key, val)
+        clear_box_cfgs()
         queue_command('ALL','cfg',build_cfg_payload())
         flash('Settings saved and pushed to boxes','success')
         return redirect(url_for('settings'))
@@ -426,7 +568,7 @@ def api_checkin():
     event_type = data.get('e') or data.get('event','scan')
     rssi       = data.get('rssi')
     battery    = data.get('bat') or data.get('battery')
-    comms_mode = data.get('cm')
+    comms_mode = 'w'          # this message came in over WiFi
     wifi_rssi  = data.get('wr')
 
     if not box_id:
@@ -443,23 +585,43 @@ def api_checkin():
     faction_id  = faction_map.get(str(f_letter).upper(), 0)
 
     update_box_heartbeat(box_id,
-        battery_pct=battery, rssi=rssi,
+        battery_pct=battery, rssi=rssi, firmware_ver=data.get('fw') or None,
         comms_mode=comms_mode, wifi_rssi=wifi_rssi)
 
     response = {
         'status': 'ok',
         'game':   game_status(),
         'blk':    [['B','R','Y','G'][i-1] for i in get_blocked_factions()],
-        'cfg':    build_cfg_payload(),
+        'cfg':    build_cfg_payload(box_id),
     }
+
+    # Card table sync: the box reports the card revision it knows (cv);
+    # we send what changed since then (a few cards per reply).
+    chunk = card_sync_chunk(data.get('cv'), 10)
+    if chunk:
+        response['cs'] = chunk
+
+    # Card lookup: the box asks which team a card belongs to.
+    # cf: 0 = unknown card, 1-4 = faction, 9 = blocked
+    if event_type == 'qry':
+        qcard = get_card(card_uid)
+        response['cf'] = 0 if not qcard else (9 if qcard['blocked'] else (qcard['faction_id'] or 0))
+        return jsonify(response)
+
+    # The box became neutral (time ran out), or reports the old owner after a takeover.
+    # f is the team that lost the box, whoever's card is in the message.
+    if event_type == 'lst':
+        if box_lost(box_id, faction_id):
+            log_event(box_id, faction_id, card_uid or None, 'lost', 'decay expired', rssi=rssi)
+            trim_box_events(box_id)
+        return jsonify(response)
 
     if event_type in ('hb','heartbeat') or not card_uid:
         # Send any pending commands
-        cmds = get_pending_commands(box_id) + get_pending_commands('ALL')
-        response['commands'] = [dict(c) for c in cmds]
-        for c in cmds:
-            from database import ack_command
-            ack_command(c['id'])
+        # (not while more cards follow: the box then checks in again at once,
+        # before it has handled its commands)
+        if not (chunk and chunk.get('mc')):
+            response['commands'] = take_wifi_commands(box_id)
         return jsonify(response)
 
     if event_type in ('unk','bnk','unknown','bankcard'):
@@ -468,18 +630,28 @@ def api_checkin():
 
     card = get_card(card_uid)
     if not card:
-        response['action'] = 'register'
+        response['action'] = 'unknown_card'
+        response['cf'] = 0
         return jsonify(response)
+    # The Pi's card table decides the team, not what the box says.
+    if card['faction_id']:
+        faction_id = card['faction_id']
 
     if card['blocked']:
         response['action'] = 'blocked'
         log_event(box_id, None, card_uid, 'blocked_card', rssi=rssi)
         return jsonify(response)
 
+    if not active_game_id():
+        response['action'] = 'no_game'
+        return jsonify(response)
+
     update_card_seen(card_uid, box_id)
 
+    # A capture ('cap') has already happened on the box, so it always counts:
+    # otherwise the Pi keeps counting time for the wrong team.
     cooldown_min = int(get_setting('cooldown_minutes',10))
-    if check_cooldown(box_id, card_uid, cooldown_min):
+    if event_type != 'cap' and check_cooldown(box_id, card_uid, cooldown_min):
         log_event(box_id, faction_id, card_uid, 'rescan', rssi=rssi)
         trim_box_events(box_id)
         response['action'] = 'rescan_penalty'
@@ -494,7 +666,7 @@ def api_checkin():
             notify_discord(
                 f'📦 Box **{box_id}** → faction {faction_id}',
                 event='capture')
-        start_ownership(box_id, faction_id)
+        start_ownership(box_id, faction_id, card_uid)
         log_event(box_id, faction_id, card_uid, 'capture', rssi=rssi)
         trim_box_events(box_id)
         response['action'] = 'captured'
@@ -511,6 +683,8 @@ def api_register_card():
     uid     = data.get('u') or data.get('uid')
     faction = data.get('f') or data.get('faction_id')
     box_id  = data.get('b') or data.get('box')
+    if not verify_sig(data):
+        return jsonify({'error':'bad signature'}), 403
     if not uid or not faction:
         return jsonify({'error':'missing uid or faction'}),400
     # Convert letter to ID if needed
@@ -522,12 +696,15 @@ def api_register_card():
 
 @app.route('/api/v1/status')
 def api_status():
+    # Boxes poll this without saying who they are: leave out what differs per box.
+    own = all_box_cfg_keys()
     return jsonify({
+        'version': APP_VERSION,
         'game':   game_status(),
         'scores': get_faction_scores(),
         'boxes':  get_all_boxes(),
         'blk':    [['B','R','Y','G'][i-1] for i in get_blocked_factions()],
-        'cfg':    build_cfg_payload(),
+        'cfg':    {k: v for k, v in build_cfg_payload().items() if k not in own},
     })
 
 @app.route('/api/v1/boxes/<box_id>/commands')
@@ -540,6 +717,26 @@ def api_box_commands(box_id):
                 WHERE id=?
             """, (c['id'],))
     return jsonify({'commands': [dict(c) for c in cmds]})
+
+# ---------------------------------------------------------------
+#  PUBLIC READ-ONLY SCOREBOARD (safe to expose; see docs/public_deployment.md)
+# ---------------------------------------------------------------
+@app.route('/public')
+def public_leaderboard_page():
+    return render_template('public_leaderboard.html')
+
+
+@app.route('/api/v1/public_leaderboard')
+def api_public_leaderboard():
+    safe_scores = [{
+        'name': s['name'],
+        'color_hex': s['color_hex'],
+        'minutes_owned': s['minutes_owned'],
+    } for s in get_faction_scores()]
+    cg = get_scoreboard_game()
+    return jsonify({'scores': safe_scores, 'game': game_status(),
+                    'game_name': cg['name'] if cg else None})
+
 
 if __name__ == '__main__':
     init_db()

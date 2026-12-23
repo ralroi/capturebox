@@ -1,3 +1,4 @@
+// File version: 3
 // =============================================================
 //  CaptureBox — leds.h
 //  WS2812B using Adafruit NeoPixel (ESP32-C6 compatible)
@@ -126,14 +127,150 @@ void updateBrightness(unsigned long now) {
 // --------------------------------------------------------
 //  RING TIMER (decay indicator)
 // --------------------------------------------------------
-void ringTimerAnimated(int ledsOn, int faction, unsigned long now) {
+// level = how full the ring is, 0.0 .. LED_RING_COUNT. The last lit LED fades out
+// smoothly (it does not just switch off), so the ring slowly "drains".
+void ringTimerAnimated(float level, int faction, unsigned long now) {
     uint32_t col = factionColor(faction);
-    if (ledsOn <= 2 && ledsOn > 0) {
+    if (level <= 2.0f && level > 0.0f) {
         float pulse = (sin(now / 300.0) + 1.0) * 0.5;
         col = dimColor(col, 0.4 + pulse * 0.6);
     }
-    for (int i=0; i<LED_RING_COUNT; i++)
-        ring.setPixelColor(i, i < ledsOn ? col : dimColor(col, 0.04));
+    for (int i=0; i<LED_RING_COUNT; i++) {
+        float b = level - i;                       // 1 = fully lit, 0 = off
+        if (b > 1.0f) b = 1.0f;
+        if (b < 0.0f) b = 0.0f;
+        ring.setPixelColor(i, dimColor(col, 0.04f + 0.96f * b));
+    }
+}
+
+// --------------------------------------------------------
+//  CAPTURE TRANSITION (non-blocking): old colour -> new team colour
+//    Blue   : colours the LEDs one after the other, in 2 s
+//    Red    : blinks 3 times between red and the old colour, then stays red
+//    Yellow : slow fade from the old colour to yellow, 20 s
+//    Green  : swaps the LEDs one by one (scattered order), all green after 20 s
+//  The box keeps scanning while this runs.
+//  Times can be changed in config.h (TR_*).
+// --------------------------------------------------------
+#ifndef TR_BLUE_MS
+#define TR_BLUE_MS    4000
+#endif
+#ifndef TR_YELLOW_MS
+#define TR_YELLOW_MS  20000
+#endif
+#ifndef TR_GREEN_MS
+#define TR_GREEN_MS   20000
+#endif
+#ifndef TR_RED_BLINKS
+#define TR_RED_BLINKS 5
+#endif
+#define TR_RED_SEG_MS 300           // length of one red / old-colour flash
+
+struct CaptureTransition {
+    bool          active  = false;
+    bool          pending = false;  // waiting for the captured sound to start
+    int           faction = 0;
+    uint32_t      oldCol  = 0;
+    unsigned long startMs = 0;
+    unsigned long armedMs = 0;
+    int           step    = 1;      // scatter step for the strip (green)
+};
+CaptureTransition _tr;
+
+// Sound that starts the colour change (blue/red). audio.h calls transitionBegin()
+// when this track starts playing. -1 = none.
+int transitionSyncTrack = -1;
+#define TR_SYNC_TIMEOUT_MS 8000UL   // start anyway if that sound never starts
+
+// How long the colour change of a team takes (ms)
+unsigned long transitionDurationMs(int faction) {
+    switch (faction) {
+        case 1:  return TR_BLUE_MS;
+        case 2:  return (unsigned long)(2 * TR_RED_BLINKS + 1) * TR_RED_SEG_MS;
+        case 3:  return TR_YELLOW_MS;
+        default: return TR_GREEN_MS;
+    }
+}
+
+static int _gcdInt(int a, int b) { while (b) { int t = a % b; a = b; b = t; } return a; }
+
+void transitionCancel() { _tr.active = false; _tr.pending = false; transitionSyncTrack = -1; }
+
+// Start drawing the change now (called when the matching sound starts).
+void transitionBegin() {
+    if (!_tr.active || !_tr.pending) return;
+    _tr.pending = false;
+    _tr.startMs = millis();
+    transitionSyncTrack = -1;
+}
+
+// waitForSound = true: keep showing the old colour until transitionBegin() is called.
+void transitionStart(int faction, int prevFaction, bool waitForSound = false) {
+    _stripForcedOff = false;
+    _tr.active  = true;
+    _tr.pending = waitForSound;
+    _tr.faction = faction;
+    _tr.oldCol  = (prevFaction > 0) ? factionColor(prevFaction) : COL_OFF;
+    _tr.startMs = _tr.armedMs = millis();
+    if (!waitForSound) transitionSyncTrack = -1;
+    int s = (int)(LED_STRIP_COUNT * 0.618f); if (s < 1) s = 1;
+    while (_gcdInt(s, LED_STRIP_COUNT) != 1) s++;
+    _tr.step = s;
+}
+
+// Fade of one LED: it starts changing when the overall progress p reaches its
+// position pos (0..1) and is done one "slot" (1/total) later.
+static uint32_t _waveColor(float p, float pos, int total, uint32_t from, uint32_t to) {
+    float k = (p - pos) * total;
+    if (k < 0) k = 0; if (k > 1) k = 1;
+    return blendColors(from, to, k);
+}
+
+// Draws ring + strip for the running transition. Returns false when there is none
+// (or it just finished), so the caller draws the normal display.
+bool transitionRender(unsigned long /*now*/) {
+    if (!_tr.active) return false;
+    // Use a fresh clock: the caller's 'now' was taken before the card handling and can be
+    // older than startMs, which would make (now - startMs) wrap around and cancel the effect.
+    unsigned long now = millis();
+    uint32_t nw = factionColor(_tr.faction), od = _tr.oldCol;
+    if (_tr.pending) {                                // old colour until the sound starts
+        if (now - _tr.armedMs > TR_SYNC_TIMEOUT_MS) transitionBegin();
+        else {
+            fillRing(od);
+            if (!_stripForcedOff) fillStrip(od);
+            return true;
+        }
+    }
+    unsigned long t = now - _tr.startMs;
+    unsigned long dur = transitionDurationMs(_tr.faction);
+    if (t >= dur) { transitionCancel(); return false; }
+    float p = (float)t / (float)dur;
+
+    if (_tr.faction == 2) {                          // red: red, old, red, old, ..., red
+        uint32_t c = ((t / TR_RED_SEG_MS) % 2 == 0) ? nw : od;
+        fillRing(c);
+        if (!_stripForcedOff) fillStrip(c);
+        return true;
+    }
+    if (_tr.faction == 3) {                          // yellow: slow fade (smooth ease)
+        float e = p * p * (3.0f - 2.0f * p);
+        uint32_t c = blendColors(od, nw, e);
+        fillRing(c);
+        if (!_stripForcedOff) fillStrip(c);
+        return true;
+    }
+    for (int i = 0; i < LED_RING_COUNT; i++) {       // blue (in order) / green (scattered)
+        int rank = (_tr.faction == 4) ? (i * 3) % LED_RING_COUNT : i;   // 3 and 8 share no factor
+        ring.setPixelColor(i, _waveColor(p, (float)rank / LED_RING_COUNT, LED_RING_COUNT, od, nw));
+    }
+    if (!_stripForcedOff) {
+        for (int j = 0; j < LED_STRIP_COUNT; j++) {
+            int rank = (_tr.faction == 4) ? (j * _tr.step) % LED_STRIP_COUNT : j;
+            lstrip.setPixelColor(j, _waveColor(p, (float)rank / LED_STRIP_COUNT, LED_STRIP_COUNT, od, nw));
+        }
+    }
+    return true;
 }
 
 // --------------------------------------------------------

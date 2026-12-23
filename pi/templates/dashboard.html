@@ -1,9 +1,19 @@
+{# File version: 2 #}
 {% extends "base.html" %}
+{% from '_signal.html' import connection %}
 {% block title %}Dashboard — CaptureBox{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <h1>Dashboard</h1>
+  {% if current_game %}
+  <span class="text-muted small">
+    {{ 'Current game' if current_game.status == 'active' else 'Last game' }}:
+    <strong>{{ current_game.name }}</strong>
+    ({{ current_game.scenario_name or 'scenario ?' }}), started {{ (current_game.started_at or '')[:16] }}
+    {% if current_game.status != 'active' and current_game.ended_at %}— ended {{ current_game.ended_at[:16] }}{% endif %}
+  </span>
+  {% endif %}
   <span class="refresh-label" id="refresh-label">Refreshing in <span id="countdown">30</span>s</span>
 </div>
 
@@ -47,7 +57,7 @@
     <h2 class="card-title">Box Status</h2>
     <table>
       <thead>
-        <tr><th>Box</th><th>Owner</th><th>Battery</th><th>Signal</th><th>Last Seen</th></tr>
+        <tr><th>Box</th><th>Owner</th><th>Battery</th><th>Connection</th><th>Last Seen</th></tr>
       </thead>
       <tbody>
         {% for b in boxes %}
@@ -75,7 +85,7 @@
             </span>
             {% else %}—{% endif %}
           </td>
-          <td>{% if b.rssi %}{{ b.rssi }} dBm{% else %}—{% endif %}</td>
+          <td>{{ connection(b) }}</td>
           <td class="text-muted small">
             {% if b.last_heartbeat %}{{ b.last_heartbeat[11:16] }}{% else %}Never{% endif %}
           </td>

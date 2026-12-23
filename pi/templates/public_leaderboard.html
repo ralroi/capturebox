@@ -1,0 +1,47 @@
+{# File version: 1 #}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CaptureBox — Live Scores</title>
+<style>
+  body { font-family: Arial, sans-serif; background:#1a1a2e; color:#eee; margin:0; padding:20px; }
+  h1 { text-align:center; }
+  .faction { display:flex; align-items:center; margin:12px 0; padding:14px;
+             border-radius:8px; background:#22223a; }
+  .swatch { width:20px; height:20px; border-radius:4px; margin-right:12px; flex-shrink:0; }
+  .name { flex:1; font-weight:bold; }
+  .hours { font-size:1.2em; }
+  .footer { text-align:center; margin-top:30px; color:#888; font-size:0.85em; }
+  .refresh-note { text-align:center; color:#666; font-size:0.8em; margin-top:10px; }
+</style>
+</head>
+<body>
+  <h1>🏴 CaptureBox — Live Scores</h1>
+  <div id="scores">Loading...</div>
+  <p class="refresh-note">Auto-refreshes every 15 seconds</p>
+  <div class="footer">Read-only public view — no login required</div>
+
+<script>
+async function loadScores() {
+  try {
+    const res = await fetch('/api/v1/public_leaderboard');
+    const data = await res.json();
+    const el = document.getElementById('scores');
+    el.innerHTML = data.scores.map(s => `
+      <div class="faction">
+        <div class="swatch" style="background:${s.color_hex}"></div>
+        <div class="name">${s.name}</div>
+        <div class="hours">${(s.minutes_owned/60).toFixed(1)} hrs</div>
+      </div>
+    `).join('');
+  } catch (e) {
+    document.getElementById('scores').innerHTML = 'Unable to load scores.';
+  }
+}
+loadScores();
+setInterval(loadScores, 15000);
+</script>
+</body>
+</html>

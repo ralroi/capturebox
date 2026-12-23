@@ -1,10 +1,16 @@
+{# File version: 1 #}
 {% extends "base.html" %}
 {% block title %}Cards — CaptureBox{% endblock %}
 
 {% block content %}
 <div class="page-header">
   <h1>Card Management</h1>
-  <a href="{{ url_for('nfc_admin') }}" class="btn btn-primary">📡 NFC Scanner</a>
+</div>
+
+<div class="info-box" style="margin-bottom:20px">
+  Cards are identified by their ID only; nothing is written on the cards.
+  The easiest way to add a card is to tap it on any box and choose the team there.
+  Changes made on this page reach the boxes within a heartbeat or two (WiFi or LoRa).
 </div>
 
 <!-- Manual register form -->
@@ -14,7 +20,7 @@
     <div class="form-row">
       <div class="form-group">
         <label>Card UID</label>
-        <input type="text" name="uid" placeholder="A1-B2-C3-D4" class="input" required>
+        <input type="text" name="uid" placeholder="04-D4-C6-A8-8C-26-81" class="input" required>
       </div>
       <div class="form-group">
         <label>Faction</label>

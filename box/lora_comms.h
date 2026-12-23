@@ -1,3 +1,4 @@
+// File version: 1
 // =============================================================
 //  CaptureBox — lora_comms.h
 //  SX1276 LoRa via SPI — compact protocol
@@ -68,6 +69,7 @@ PiMessage loraGetCommand() {
 }
 
 void loraRetryPending(unsigned long now) {
+    if (!_loraReady) return;   // no LoRa radio: nothing to retry
     for (int i=0; i<RESEND_BUF_SIZE; i++) {
         StoredPacket& p = _resendBuf[i];
         if (!p.seq || p.tries>=RESEND_MAX_TRIES) continue;

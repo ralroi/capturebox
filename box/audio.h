@@ -1,3 +1,4 @@
+// File version: 1
 // =============================================================
 //  CaptureBox — audio.h
 //  DFPlayer Mini on UART2
@@ -23,7 +24,11 @@ int getCurrentHour();
 #include "config.h"
 #include "settings.h"
 
-HardwareSerial dfSerial(2);
+// UART number for the DFPlayer: 2 on the Feather V2, 1 on the ESP32-C6 (it has no UART2).
+#ifndef DFPLAYER_UART_NUM
+#define DFPLAYER_UART_NUM 2
+#endif
+HardwareSerial dfSerial(DFPLAYER_UART_NUM);
 DFRobotDFPlayerMini dfPlayer;
 bool _audioReady = false;
 
@@ -33,13 +38,17 @@ bool _audioReady = false;
 #define EVT_CLAIMING_1    1
 #define EVT_CLAIMING_2    2
 #define EVT_CLAIMING_3    3
-#define EVT_CAPTURED      4
-#define EVT_LOST_1        5
-#define EVT_LOST_2        6
-#define EVT_RESCAN_1      7
-#define EVT_RESCAN_2      8
-#define EVT_RESCAN_3      9
+#define EVT_CAPTURED_1    4
+#define EVT_CAPTURED_2    5
+#define EVT_LOST_1        6
+#define EVT_LOST_2        7
+#define EVT_RESCAN_1      8
+#define EVT_RESCAN_2      9
 #define EVT_NEUTRAL_SCAN 10
+
+// Takeover of an owned box: 0 = only the new owner's "captured" line,
+// 1 = first the old owner's "lost" line, then "captured".
+#define TAKEOVER_PLAY_LOST 0
 
 inline int factionBase(int f) { return (f-1)*10; }
 
@@ -87,30 +96,80 @@ bool audioInit() {
 // --------------------------------------------------------
 //  PLAY — game tracks respect silent hours
 //  System tracks (>= 50) always play
+//
+//  playTrack()  = play now, cutting off whatever is playing
+//  queueTrack() = play after the current sound has finished
+//  audioLoop()  = must be called from loop()
 // --------------------------------------------------------
-void playTrack(int track) {
-    if (!_audioReady) return;
-    if (track < 50) {
-        int h = getCurrentHour();
-        if (isSilentHour(h)) {
-            Serial.printf("[Audio] Silent — skip %d\n", track);
-            return;
-        }
+#define AUDIO_QUEUE_SIZE     4
+#define AUDIO_MIN_PLAY_MS  800     // ignore late/double "finished" messages
+#define AUDIO_MAX_PLAY_MS  30000UL // move on if "finished" never arrives
+
+int  _queue[AUDIO_QUEUE_SIZE];
+int  _queueLen = 0;
+bool _playing  = false;
+unsigned long _playStartMs = 0;
+
+bool _audioAllowed(int track) {
+    if (!_audioReady) return false;
+    if (track < 50 && isSilentHour(getCurrentHour())) {
+        Serial.printf("[Audio] Silent — skip %d\n", track);
+        return false;
     }
+    return true;
+}
+
+void _startTrack(int track) {
+    if (track == transitionSyncTrack) transitionBegin();   // LED colour change starts with this sound
+    while (dfPlayer.available()) dfPlayer.read();   // drop old messages
     dfPlayer.volume(S.volume);
-    dfPlayer.play(track);
+    dfPlayer.playMp3Folder(track);   // plays /mp3/NNNN.mp3 by file name (not by copy order)
+    _playing = true;
+    _playStartMs = millis();
     Serial.printf("[Audio] Play %d\n", track);
 }
 
+void playTrack(int track) {
+    if (!_audioAllowed(track)) { if (track == transitionSyncTrack) transitionBegin(); return; }
+    _queueLen = 0;
+    _startTrack(track);
+}
+
+void queueTrack(int track) {
+    if (!_audioAllowed(track)) { if (track == transitionSyncTrack) transitionBegin(); return; }
+    if (!_playing) { _startTrack(track); return; }
+    if (_queueLen < AUDIO_QUEUE_SIZE) _queue[_queueLen++] = track;
+}
+
+void audioLoop() {
+    if (!_audioReady || !_playing) return;
+    unsigned long elapsed = millis() - _playStartMs;
+    bool finished = false;
+    while (dfPlayer.available()) {
+        if (dfPlayer.readType() == DFPlayerPlayFinished && elapsed >= AUDIO_MIN_PLAY_MS)
+            finished = true;
+    }
+    if (!finished && elapsed < AUDIO_MAX_PLAY_MS) return;
+    _playing = false;
+    if (_queueLen == 0) return;
+    int next = _queue[0];
+    for (int i = 1; i < _queueLen; i++) _queue[i-1] = _queue[i];
+    _queueLen--;
+    _startTrack(next);
+}
+
 void playSystem(int t)   { playTrack(t); }
+void queueSystem(int t)  { queueTrack(t); }
 
 // --------------------------------------------------------
 //  GAME EVENT HELPERS
 // --------------------------------------------------------
 void playNeutralScan(int f) { playTrack(factionBase(f)+EVT_NEUTRAL_SCAN); }
 void playClaiming(int f)    { playTrack(factionBase(f)+EVT_CLAIMING_1+random(3)); }
-void playCaptured(int f)    { playTrack(factionBase(f)+EVT_CAPTURED); }
+int  capturedTrack(int f)   { return factionBase(f)+EVT_CAPTURED_1+random(2); }
+void playCaptured(int f)    { playTrack(capturedTrack(f)); }
+void queueCaptured(int f)   { queueTrack(capturedTrack(f)); }
 void playLost(int f)        { playTrack(factionBase(f)+EVT_LOST_1+random(2)); }
-void playRescan(int f)      { playTrack(factionBase(f)+EVT_RESCAN_1+random(3)); }
+void playRescan(int f)      { playTrack(factionBase(f)+EVT_RESCAN_1+random(2)); }
 void setVolume(int v)       { if (_audioReady) dfPlayer.volume(constrain(v,0,30)); }
-void stopAudio()            { if (_audioReady) dfPlayer.stop(); }
+void stopAudio()            { _queueLen = 0; _playing = false; if (_audioReady) dfPlayer.stop(); }

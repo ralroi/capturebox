@@ -1,18 +1,23 @@
+{# File version: 2 #}
 {% extends "base.html" %}
 {% block title %}Leaderboard — CaptureBox{% endblock %}
 
 {% block content %}
 <div class="page-header">
-  <h1>Leaderboard</h1>
+  <h1>Leaderboard{% if game %} — {{ game.name }}{% endif %}</h1>
 </div>
 
-<!-- FACTION PODIUM -->
+<!-- FACTION PODIUM (horizontal, filled with team colour) -->
+{# readable text colour: dark on light team colours, white on dark ones #}
+{% macro ink(hex) -%}
+  {%- set r = hex[1:3]|int(base=16) -%}{%- set g = hex[3:5]|int(base=16) -%}{%- set b = hex[5:7]|int(base=16) -%}
+  {{- '#1a1a2e' if (0.299*r + 0.587*g + 0.114*b) > 115 else '#ffffff' -}}
+{%- endmacro %}
 <div class="podium">
 {% for s in scores %}
-<div class="podium-step podium-{{ loop.index }}" style="border-color:{{ s.color_hex }}">
-  <div class="podium-rank">#{{ loop.index }}</div>
-  <div class="podium-dot" style="background:{{ s.color_hex }}"></div>
-  <div class="podium-name" style="color:{{ s.color_hex }}">{{ s.name }}</div>
+<div class="podium-step podium-{{ loop.index }}" style="background:{{ s.color_hex }};color:{{ ink(s.color_hex) }}">
+  <div class="podium-rank">{% if loop.index == 1 %}🏆 {% endif %}#{{ loop.index }}</div>
+  <div class="podium-name">{{ s.name }}</div>
   <div class="podium-time">
     {{ '%d'|format(s.minutes_owned // 60) }}h {{ '%02d'|format(s.minutes_owned % 60) }}m
   </div>
@@ -42,7 +47,7 @@
         <td class="text-muted">{{ loop.index }}</td>
         <td><strong>{{ p.player_name or p.uid[:8] + '…' }}</strong></td>
         <td>
-          <span class="badge" style="background:{{ p.color_hex }}20;color:{{ p.color_hex }}">
+          <span class="badge" style="background:{{ p.color_hex }};color:{{ ink(p.color_hex) }}">
             {{ p.color_name }}
           </span>
         </td>
@@ -77,7 +82,7 @@
       {% for s in scores %}
       <tr>
         <td>
-          <span class="badge" style="background:{{ s.color_hex }}20;color:{{ s.color_hex }}">
+          <span class="badge" style="background:{{ s.color_hex }};color:{{ ink(s.color_hex) }}">
             {{ s.name }}
           </span>
         </td>

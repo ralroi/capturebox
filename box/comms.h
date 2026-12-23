@@ -1,3 +1,4 @@
+// File version: 1
 // =============================================================
 //  CaptureBox — comms.h
 //  Compact LoRa protocol, HMAC-SHA256, sequence counter
@@ -7,6 +8,7 @@
 #include <Preferences.h>
 #include "config.h"
 #include "settings.h"
+#include "cards.h"
 
 // --------------------------------------------------------
 //  SEQUENCE COUNTER (NVS-persisted)
@@ -54,20 +56,33 @@ StoredPacket* resendFind(uint32_t seq) {
 }
 
 // --------------------------------------------------------
-//  HMAC-SHA256 (mbedtls — built into ESP32 Arduino core)
+//  HMAC-SHA256
+//  Built from plain SHA-256 (mbedtls_md_starts/update/finish) on purpose:
+//  newer ESP32 Arduino cores no longer expose mbedtls_md_hmac_*().
+//  Standard HMAC: H((K^opad) || H((K^ipad) || msg)), 64-byte block.
 // --------------------------------------------------------
 #include "mbedtls/md.h"
 
+static void _sha256Two(const uint8_t* a, size_t al, const uint8_t* b, size_t bl, uint8_t out[32]) {
+    mbedtls_md_context_t c;
+    mbedtls_md_init(&c);
+    mbedtls_md_setup(&c, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 0);
+    mbedtls_md_starts(&c);
+    mbedtls_md_update(&c, a, al);
+    if (bl) mbedtls_md_update(&c, b, bl);
+    mbedtls_md_finish(&c, out);
+    mbedtls_md_free(&c);
+}
+
 String computeHMAC(const String& msg) {
     String sec = HMAC_SECRET;
-    uint8_t r[32];
-    mbedtls_md_context_t ctx;
-    mbedtls_md_init(&ctx);
-    mbedtls_md_setup(&ctx, mbedtls_md_info_from_type(MBEDTLS_MD_SHA256), 1);
-    mbedtls_md_hmac_starts(&ctx,(const uint8_t*)sec.c_str(),sec.length());
-    mbedtls_md_hmac_update(&ctx,(const uint8_t*)msg.c_str(),msg.length());
-    mbedtls_md_hmac_finish(&ctx,r);
-    mbedtls_md_free(&ctx);
+    uint8_t k[64] = {0};
+    if (sec.length() > 64) _sha256Two((const uint8_t*)sec.c_str(), sec.length(), nullptr, 0, k);
+    else memcpy(k, sec.c_str(), sec.length());
+    uint8_t ipad[64], opad[64], inner[32], r[32];
+    for (int i = 0; i < 64; i++) { ipad[i] = k[i] ^ 0x36; opad[i] = k[i] ^ 0x5c; }
+    _sha256Two(ipad, 64, (const uint8_t*)msg.c_str(), msg.length(), inner);
+    _sha256Two(opad, 64, inner, 32, r);
     char buf[9];
     sprintf(buf,"%02x%02x%02x%02x",r[0],r[1],r[2],r[3]);
     return String(buf);
@@ -86,6 +101,7 @@ String buildPacket(const char* event, const String& uid, int faction,
     doc["f"]=String(f); doc["u"]=uid;
     doc["seq"]=seq; doc["sig"]=sig;
     if (bat>=0) doc["bat"]=bat;
+    doc["cv"]=cardVersion;          // card table revision this box knows
     String json; serializeJson(doc,json);
     if (store) resendStore(seq,json);
     return json;
@@ -101,8 +117,9 @@ String buildHeartbeat(int faction, int bat) {
     uint32_t seq = seqNext();
     char f = factionLetter(faction);
     String sig = computeHMAC(String(BOX_ID)+"hb"+f+String(seq));
-    StaticJsonDocument<200> doc;
+    StaticJsonDocument<256> doc;
     doc["b"]=BOX_ID; doc["e"]="hb";
+    doc["cv"]=cardVersion;
     doc["f"]=String(f); doc["bat"]=bat;
     doc["seq"]=seq; doc["sig"]=sig; doc["fw"]=FIRMWARE_VER;
     doc["cm"] = (commsMode==MODE_WIFI)?"w":(commsMode==MODE_LORA_FORCED)?"lf":"l";
@@ -117,7 +134,7 @@ String buildHeartbeat(int faction, int bat) {
 struct PiMessage {
     String command;
     bool   valid;
-    StaticJsonDocument<512> doc;
+    StaticJsonDocument<768> doc;
 };
 
 PiMessage parseIncoming(const String& raw) {

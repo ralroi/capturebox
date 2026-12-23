@@ -1,8 +1,10 @@
+// File version: 2
 // =============================================================
 //  CaptureBox — wifi_comms.h
 //  WiFiManager captive portal + auto WiFi/LoRa switching
 // =============================================================
 #pragma once
+#include "cards.h"
 #include <WiFi.h>
 #include <WiFiManager.h>
 #include <HTTPClient.h>
@@ -140,10 +142,34 @@ void updateWifiCredentials(const String& ssid, const String& pass,
 // --------------------------------------------------------
 //  HTTP CHECK-IN
 // --------------------------------------------------------
+// Commands the Pi sends in a check-in reply (game start/stop, reboot, settings ...).
+// They are kept here and run from loop() by wifiCmdPop() + handleCommand().
+#define WIFI_CMD_Q 4
+static String _wifiCmdQ[WIFI_CMD_Q];
+static int    _wifiCmdN = 0;
+bool wifiCmdPop(String& out) {
+    if (_wifiCmdN == 0) return false;
+    out = _wifiCmdQ[0];
+    for (int i = 1; i < _wifiCmdN; i++) _wifiCmdQ[i-1] = _wifiCmdQ[i];
+    _wifiCmdN--;
+    return true;
+}
+
+// Team the Pi reported for the last "qry" lookup (-1 = no answer)
+int _wifiCardReply = -1;
+
 bool wifiCheckin(const char* event, const String& uid,
                  int faction, int bat=-1) {
     if (commsMode!=MODE_WIFI || !_wifiConnected) return false;
-    String json = buildPacket(event, uid, faction, bat);
+    // store=false: WiFi packets are not kept for LoRa re-sending
+    // A heartbeat also tells the Pi the firmware version, connection and WiFi signal.
+    String json;
+    if (strcmp(event, EVT_HEARTBEAT) == 0) {
+        _wifiRSSI = WiFi.RSSI();
+        json = buildHeartbeat(faction, bat);
+    } else {
+        json = buildPacket(event, uid, faction, bat, false);
+    }
     HTTPClient http;
     http.begin(_piBase+"/api/v1/checkin");
     http.addHeader("Content-Type","application/json");
@@ -151,12 +177,29 @@ bool wifiCheckin(const char* event, const String& uid,
     int code=http.POST(json);
     if (code!=200) { http.end(); return false; }
     String resp=http.getString(); http.end();
-    StaticJsonDocument<512> doc;
+    StaticJsonDocument<3072> doc;
     if (!deserializeJson(doc,resp)) {
         if (!doc["cfg"].isNull()) settingsApply(doc["cfg"]);
-        S.gameActive=(String(doc["game"]|"off")=="on");
+        { String g = String(doc["game"]|"off"); S.gameActive = (g=="on" || g=="active"); }
+        _cardsMore = false;
+        if (!doc["cs"].isNull()) cardsApplySync(doc["cs"]);
+        _wifiCardReply = doc["cf"].is<int>() ? doc["cf"].as<int>() : -1;
+        JsonArray cmds = doc["commands"].as<JsonArray>();
+        for (JsonVariant c : cmds) {
+            if (_wifiCmdN >= WIFI_CMD_Q) break;
+            String s; serializeJson(c, s);
+            _wifiCmdQ[_wifiCmdN++] = s;
+        }
     }
     return true;
+}
+
+// Ask the Pi which team a card belongs to. Returns 0 unknown, 1-4 team,
+// 9 blocked, or -1 when the Pi did not answer (use the local copy instead).
+int wifiCardQuery(const String& uid) {
+    _wifiCardReply = -1;
+    if (!wifiCheckin("qry", uid, 0)) return -1;
+    return _wifiCardReply;
 }
 
 // --------------------------------------------------------
@@ -172,7 +215,7 @@ void wifiPollSettings() {
     StaticJsonDocument<512> doc;
     if (!deserializeJson(doc,resp)) {
         if (!doc["cfg"].isNull()) settingsApply(doc["cfg"]);
-        S.gameActive=(String(doc["game"]|"off")=="on");
+        { String g = String(doc["game"]|"off"); S.gameActive = (g=="on" || g=="active"); }
     }
 }
 
@@ -181,10 +224,86 @@ void wifiPollSettings() {
 // --------------------------------------------------------
 bool wifiRegisterCard(const String& uid, int faction) {
     if (commsMode!=MODE_WIFI || !_wifiConnected) return false;
-    String json=buildPacket(EVT_REGISTER, uid, faction);
+    String json=buildPacket(EVT_REGISTER, uid, faction, -1, false);
     HTTPClient http;
     http.begin(_piBase+"/api/v1/register_card");
     http.addHeader("Content-Type","application/json");
     int code=http.POST(json); http.end();
     return (code==200);
+}
+
+// --------------------------------------------------------
+//  ON-DEMAND CONFIG PORTAL (non-blocking)
+//  Opened by holding BTN_2 for ~3 seconds (see .ino).
+//  The box keeps running the game while the portal is open.
+//  It closes by itself after 2 minutes, when settings are saved,
+//  or when BTN_2 is pressed briefly.
+// --------------------------------------------------------
+static WiFiManager*          _wmPortal      = nullptr;
+static WiFiManagerParameter* _piParamP      = nullptr;
+static bool                  _portalActive  = false;
+static bool                  _portalSaved   = false;
+static unsigned long         _portalStartMs = 0;
+#define PORTAL_TIMEOUT_MS 120000UL
+
+bool wifiPortalActive() { return _portalActive; }
+
+void wifiPortalClose(bool applyChanges) {
+    if (!_portalActive) return;
+    if (applyChanges && _piParamP) {
+        String newip = String(_piParamP->getValue());
+        newip.trim();
+        if (newip.length() > 6) {
+            _piBase = "http://" + newip + ":" + String(PI_PORT);
+            Preferences p; p.begin("wifi_creds", false);
+            p.putString("pi_ip", newip); p.end();
+            Serial.printf("[WiFi] Pi address set to %s\n", _piBase.c_str());
+        }
+    }
+    if (_wmPortal) { _wmPortal->stopConfigPortal(); delete _wmPortal; _wmPortal = nullptr; }
+    if (_piParamP) { delete _piParamP; _piParamP = nullptr; }
+    _portalActive = false;
+    if (WiFi.status() == WL_CONNECTED) {
+        _wifiConnected = true; _wifiRSSI = WiFi.RSSI();
+        commsMode = MODE_WIFI;
+        ntpSync();
+    }
+}
+
+void wifiOpenConfigPortal() {
+    if (_portalActive) return;
+    Serial.println("[WiFi] Opening config portal (box keeps running)");
+    Preferences p; p.begin("wifi_creds", true);
+    String pip = p.getString("pi_ip", PI_HOST);
+    p.end();
+
+    _wmPortal = new WiFiManager();
+    _wmPortal->setConfigPortalBlocking(false);
+    _wmPortal->setSaveConfigCallback([]() { _portalSaved = true; });
+    _piParamP = new WiFiManagerParameter("pi_ip", "Pi IP address", pip.c_str(), 40);
+    _wmPortal->addParameter(_piParamP);
+
+    _portalSaved   = false;
+    _portalStartMs = millis();
+    _portalActive  = true;
+    _wmPortal->startConfigPortal(AP_NAME, AP_PASSWORD);   // returns immediately
+}
+
+// Call this every loop() iteration.
+void wifiPortalLoop(unsigned long now) {
+    if (!_portalActive) return;
+    bool done = _wmPortal->process();
+    if (done || _portalSaved) {
+        Serial.println("[WiFi] Portal finished");
+        wifiPortalClose(true);
+    } else if (now - _portalStartMs > PORTAL_TIMEOUT_MS) {
+        Serial.println("[WiFi] Portal timed out — no changes");
+        wifiPortalClose(false);
+    }
+}
+
+void wifiPortalCancel() {
+    if (!_portalActive) return;
+    Serial.println("[WiFi] Portal cancelled");
+    wifiPortalClose(false);
 }

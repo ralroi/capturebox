@@ -1,4 +1,6 @@
+{# File version: 2 #}
 {% extends "base.html" %}
+{% from '_signal.html' import connection %}
 {% block title %}{{ box.name or box.box_id }} Events — CaptureBox{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -21,8 +23,8 @@
     </div>
   </div>
   <div class="card stat-card">
-    <div class="stat-label">Signal</div>
-    <div class="stat-value">{{ box.rssi or '—' }}{% if box.rssi %} dBm{% endif %}</div>
+    <div class="stat-label">Last connection</div>
+    <div class="stat-value small">{{ connection(box) }}</div>
   </div>
   <div class="card stat-card">
     <div class="stat-label">Firmware</div>

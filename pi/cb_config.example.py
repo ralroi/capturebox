@@ -1,3 +1,4 @@
+# File version: 1
 """
 CaptureBox — cb_config.py (example)
 Copy this file to cb_config.py and set your own secret.

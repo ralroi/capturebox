@@ -1,19 +1,9 @@
-# Python
+# Secrets and local settings - never commit
+cb_config.py
+config.h
+*.db
+*.log
+venv/
 __pycache__/
 *.pyc
-venv/
-
-# Pi runtime data — never commit
-pi/capturebox.db
-pi/capturebox.db-wal
-pi/capturebox.db-shm
-pi/*.log
-pi/backup_*.db
-pi/cb_config.py
-
-# Box secrets
-box/config.h
-
-# OS files
 .DS_Store
-Thumbs.db

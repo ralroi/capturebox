@@ -1,4 +1,6 @@
+{# File version: 2 #}
 {% extends "base.html" %}
+{% from '_signal.html' import connection %}
 {% block title %}Boxes — CaptureBox{% endblock %}
 
 {% block content %}
@@ -43,7 +45,7 @@
   </div>
 
   <div class="box-meta small text-muted">
-    Signal: {{ b.rssi or '—' }} dBm ·
+    {{ 'Connection' if b.online else 'Last connection' }}: {{ connection(b) }} ·
     Last seen: {{ b.last_heartbeat[11:16] if b.last_heartbeat else 'Never' }} ·
     FW: {{ b.firmware_ver or '—' }}
   </div>

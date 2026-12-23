@@ -108,15 +108,19 @@ This script automatically:
 - starts the radio service
 - makes both of these start automatically every time the Pi turns on
 
-## Step 6 — Set your secret code
+## Step 6 — Write down your secret code
 
 Every box and the Pi share a secret code (like a shared password) so they can trust each other's messages.
 
+The install script already made a random one for you and printed it at the end ("Your secret code"). You will type the same code into each box later.
+
+Forgot to write it down? Show it again:
+
 ```bash
-nano /home/pi_game/capturebox/cb_config.py
+cat /home/pi_game/capturebox/cb_config.py
 ```
 
-Change `HMAC_SECRET` to something only you know. Use the exact same code when you set up each box later.
+To choose your own code, edit that file with `nano`, change `HMAC_SECRET`, then run `sudo systemctl restart capturebox capturebox-lora`.
 
 ## Step 7 — Find the Pi's address on the network
 
