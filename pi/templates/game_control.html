@@ -1,4 +1,4 @@
-{# File version: 2 #}
+{# File version: 3 #}
 {% extends "base.html" %}
 {% block title %}Game Control — CaptureBox{% endblock %}
 {% block content %}
@@ -88,8 +88,8 @@
       <tr>
         <td><a href="{{ url_for('game_detail', game_id=g.id) }}"><strong>{{ g.name }}</strong></a>
           <div class="small text-muted">{{ g.scenario_name or '' }}</div></td>
-        <td class="small text-muted">{{ g.started_at[:16] if g.started_at else '—' }}</td>
-        <td class="small text-muted">{% if g.status == 'active' %}<span class="tag tag-warning">running</span>{% else %}{{ g.ended_at[:16] if g.ended_at else '—' }}{% endif %}</td>
+        <td class="small text-muted">{{ g.started_at|lt if g.started_at else '—' }}</td>
+        <td class="small text-muted">{% if g.status == 'active' %}<span class="tag tag-warning">running</span>{% else %}{{ g.ended_at|lt if g.ended_at else '—' }}{% endif %}</td>
         <td>{{ g.winner_name or '—' }}</td>
         <td>{{ g.stats.cards if g.stats else '—' }}</td>
         <td class="small">

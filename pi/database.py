@@ -1,4 +1,4 @@
-# File version: 2
+# File version: 3
 """
 CaptureBox — database.py
 Complete database layer with all v3 additions
@@ -308,32 +308,47 @@ def get_blocked_factions():
 # =============================================================
 #  BOXES
 # =============================================================
-def get_all_boxes(offline_after_sec=90):
-    """offline_after_sec: no heartbeat for this long => online=False.
-    Default 90s = 3x the 30s heartbeat interval."""
+# A box checks in every heartbeat_sec seconds. After this many missed check-ins it is down.
+MISSED_FOR_DOWN = 4
+CHECKIN_SLACK   = 5       # seconds a check-in may be late
+
+def _add_status(box, con):
+    """status: 'online', 'missing' (1-3 check-ins missed), 'down' (4 or more) or
+    'never'. Worked out on every request, so a box that checks in again is online at once."""
+    row = con.execute("SELECT value FROM settings WHERE key='heartbeat_sec'").fetchone()
+    own = con.execute("SELECT value FROM settings WHERE key=?",
+                      (f"box_cfg:{box['box_id']}",)).fetchone()
+    every = (json.loads(own['value']).get('hb') if own else None) or (row and row['value']) or 30
+    age = con.execute("SELECT (julianday('now')-julianday(?))*86400",
+                      (box['last_heartbeat'],)).fetchone()[0]
+    box['seen_sec'] = None if age is None else max(0, int(age))
+    if age is None:
+        box['missed'], box['status'] = 0, 'never'
+    else:
+        box['missed'] = int(max(0, age - CHECKIN_SLACK) // max(5, int(every)))
+        box['status'] = ('online' if not box['missed'] else
+                         'missing' if box['missed'] < MISSED_FOR_DOWN else 'down')
+    box['online'] = int(box['status'] in ('online', 'missing'))
+    return box
+
+def get_all_boxes():
     with get_db() as con:
         rows = con.execute("""
             SELECT b.*, o.faction_id as current_faction,
                    o.started_at as owned_since,
-                   f.color_hex, f.color_name, f.name as faction_name,
-                   CASE
-                     WHEN b.last_heartbeat IS NULL THEN 0
-                     WHEN (julianday('now') - julianday(b.last_heartbeat)) * 86400
-                          < ? THEN 1
-                     ELSE 0
-                   END as online
+                   f.color_hex, f.color_name, f.name as faction_name
             FROM boxes b
             LEFT JOIN ownership o ON b.box_id=o.box_id AND o.ended_at IS NULL
             LEFT JOIN factions f ON o.faction_id=f.id
             WHERE b.box_id!='ALL'
             ORDER BY b.name
-        """, (offline_after_sec,)).fetchall()
-        return [dict(r) for r in rows]
+        """).fetchall()
+        return [_add_status(dict(r), con) for r in rows]
 
 def get_box(box_id):
     with get_db() as con:
         row = con.execute("SELECT * FROM boxes WHERE box_id=?", (box_id,)).fetchone()
-        return dict(row) if row else None
+        return _add_status(dict(row), con) if row else None
 
 def upsert_box(box_id, name=None, location_desc=None, lat=None,
                lng=None, active=None, notes=None):

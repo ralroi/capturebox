@@ -1,4 +1,4 @@
-# File version: 1
+# File version: 2
 """
 CaptureBox — alerts.py
 Works out what needs attention (low battery, box offline, weak signal,
@@ -7,7 +7,7 @@ every dashboard page.
 """
 import os
 import shutil
-from datetime import datetime
+import time
 
 from database import get_all_boxes, get_setting
 
@@ -21,12 +21,30 @@ TEMP_WARN_C      = 75
 SEV_ORDER = {'critical': 0, 'warning': 1, 'info': 2}
 
 
-def _minutes_ago(ts):
-    try:
-        t = datetime.fromisoformat(ts)
-    except Exception:
-        return None
-    return int((datetime.utcnow() - t).total_seconds() // 60)
+# Boxes whose messages are refused because their secret code is wrong: {box_id: (time, ip)}
+_refused = {}
+REFUSED_SHOW_SEC = 300
+
+
+def note_refused(box_id, ip):
+    if len(_refused) < 50 or box_id in _refused:
+        _refused[str(box_id)[:20]] = (time.time(), ip)
+
+
+def clear_refused(box_id):
+    _refused.pop(str(box_id)[:20], None)
+
+
+def ago(sec):
+    """45 -> '45 s ago', 7200 -> '2 h ago', 604800 -> '7 days ago'"""
+    if sec < 60:
+        return f"{sec} s ago"
+    if sec < 3600:
+        return f"{sec // 60} min ago"
+    if sec < 86400:
+        return f"{sec // 3600} h ago"
+    days = sec // 86400
+    return f"{days} day{'s' if days != 1 else ''} ago"
 
 
 def get_alerts():
@@ -37,12 +55,15 @@ def get_alerts():
                        'detail': detail, 'box_id': box_id})
 
     game_on = get_setting('game_status', 'stopped') == 'active'
-    try:
-        hb = int(get_setting('heartbeat_sec', 30))
-    except (TypeError, ValueError):
-        hb = 30
-    boxes = [b for b in get_all_boxes(offline_after_sec=max(90, 3 * hb + 15))
-             if b.get('active')]
+    boxes = [b for b in get_all_boxes() if b.get('active')]
+
+    for bid, (when, ip) in list(_refused.items()):
+        if time.time() - when > REFUSED_SHOW_SEC:
+            _refused.pop(bid, None)
+            continue
+        add(f"refused:{bid}", 'critical', f"{bid} is refused: wrong secret code",
+            f"A box at {ip} calls itself {bid}, but its HMAC_SECRET (config.h) is not the "
+            "one in cb_config.py on the Pi. Correct it and upload the firmware again.", bid)
 
     for b in boxes:
         name = b.get('name') or b['box_id']
@@ -58,12 +79,11 @@ def get_alerts():
                     "No heartbeat received yet. Is it switched on and in range?", bid)
             continue
 
-        if not b.get('online'):
-            mins = _minutes_ago(b['last_heartbeat'])
-            ago = f"{mins} min ago" if mins is not None else "a while ago"
+        if b['status'] == 'down':
             add(f"offline:{bid}", 'critical' if game_on else 'warning',
-                f"{name} is offline",
-                f"Last heard from it {ago}. Check power, WiFi/LoRa range or the battery.", bid)
+                f"{name} is down",
+                f"Missed {b['missed']} check-ins in a row, last heard from {ago(b['seen_sec'])}. "
+                "Check power, WiFi/LoRa range or the battery.", bid)
             continue
 
         bat = b.get('battery_pct')

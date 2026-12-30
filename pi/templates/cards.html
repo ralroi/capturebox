@@ -1,4 +1,4 @@
-{# File version: 1 #}
+{# File version: 2 #}
 {% extends "base.html" %}
 {% block title %}Cards — CaptureBox{% endblock %}
 
@@ -95,7 +95,7 @@
         <td class="small text-muted">{{ c.card_type }}</td>
         <td>{{ c.scan_count }}</td>
         <td class="small text-muted">{{ c.registered_at[:10] }}</td>
-        <td class="small text-muted">{{ c.last_seen_at[:16] if c.last_seen_at else 'Never' }}</td>
+        <td class="small text-muted">{{ c.last_seen_at|lt if c.last_seen_at else 'Never' }}</td>
         <td>
           {% if c.blocked %}
           <span class="tag tag-danger">Blocked</span>

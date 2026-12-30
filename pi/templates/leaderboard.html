@@ -1,4 +1,4 @@
-{# File version: 2 #}
+{# File version: 3 #}
 {% extends "base.html" %}
 {% block title %}Leaderboard — CaptureBox{% endblock %}
 
@@ -54,7 +54,7 @@
         <td><strong>{{ p.captures }}</strong></td>
         <td>{{ p.scan_count }}</td>
         <td class="small text-muted">
-          {{ p.last_seen_at[:16] if p.last_seen_at else 'Never' }}
+          {{ p.last_seen_at|lt if p.last_seen_at else 'Never' }}
         </td>
         <td class="small text-muted">{{ p.last_seen_box or '—' }}</td>
       </tr>

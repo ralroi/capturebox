@@ -1,4 +1,4 @@
-// File version: 1
+// File version: 2
 // CaptureBox — alert banner + pop-ups. Polls /api/v1/alerts every 15 s.
 (function () {
   const POLL_MS = 15000;
@@ -16,7 +16,7 @@
 
   function saveSnooze() { try { localStorage.setItem('cb_snooze', JSON.stringify(snoozed)); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
-  function icon(sev) { return sev === 'critical' ? '⛔' : '⚠️'; }
+  function icon(sev) { return sev === 'critical' ? '⛔' : sev === 'ok' ? '✅' : '⚠️'; }
 
   function toast(a) {
     const el = document.createElement('div');
@@ -52,7 +52,18 @@
     try {
       const res = await fetch('/api/v1/alerts', {cache: 'no-store'});
       const data = await res.json();
+      const before = current;
       current = data.alerts || [];
+      (data.boxes || []).forEach(b => {
+        document.querySelectorAll('[data-box-status="' + CSS.escape(b.box_id) + '"]').forEach(el => {
+          el.textContent = b.label; el.className = 'box-status status-' + b.status;
+        });
+        document.querySelectorAll('[data-box-seen="' + CSS.escape(b.box_id) + '"]').forEach(el => {
+          el.textContent = b.seen;
+        });
+        if (b.status === 'online' && before.some(a => a.key === 'offline:' + b.box_id))
+          toast({severity: 'ok', title: b.box_id + ' is back online', detail: b.seen});
+      });
       const now = Date.now();
       const keys = new Set(current.map(a => a.key));
       current.forEach(a => {

@@ -5,6 +5,16 @@ raise its number by 1 (`python3 tools/versions.py bump <file>` or `python3 tools
 and add a line below. The box firmware version is in `box/version.h`, the Pi version in `pi/version.py`.
 Newest entry on top.
 
+## Pi 1.2.0 / Box 1.0.5 — 2026-12-30
+
+### Pi
+- **Box status:** Online, No answer (1-3 of 4), Down (4 check-ins missed in a row) or Never connected. Uses the heartbeat interval of the box, updates every 15 s without reloading, and a box that checks in again is online at once. (`database.py`, `app.py`, `alerts.py`, `alerts.js`, `_signal.html`, `dashboard.html`, `boxes.html`, `box_events.html`)
+- **Dates and times** are shown in full, in the Pi's own time zone instead of UTC, with how long ago a box was last seen. (all templates)
+- **Warning when a box is refused** because its `HMAC_SECRET` is not the one on the Pi (WiFi). (`app.py`, `alerts.py`)
+
+### Box
+- New cards are offered a different team each time. (`capturebox_firmware.ino`)
+
 ## Pi 1.1.0 / Box 1.0.4 — 2026-12-23
 
 1.0.0 merged with the changes made directly on the Pi and on BOX_01.

@@ -1,6 +1,6 @@
-{# File version: 2 #}
+{# File version: 3 #}
 {% extends "base.html" %}
-{% from '_signal.html' import connection %}
+{% from '_signal.html' import connection, status, seen %}
 {% block title %}{{ box.name or box.box_id }} Events — CaptureBox{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -32,7 +32,7 @@
   </div>
   <div class="card stat-card">
     <div class="stat-label">Last Seen</div>
-    <div class="stat-value small">{{ box.last_heartbeat[11:16] if box.last_heartbeat else 'Never' }}</div>
+    <div class="stat-value small">{{ seen(box) }}<br>{{ status(box) }}</div>
   </div>
 </div>
 
@@ -46,7 +46,7 @@
     <tbody>
       {% for e in events %}
       <tr>
-        <td class="small text-muted mono">{{ e.timestamp[:16] }}</td>
+        <td class="small text-muted mono">{{ e.timestamp|lt }}</td>
         <td><span class="event-type event-{{ e.event_type }}">{{ e.event_type }}</span></td>
         <td>
           {% if e.faction_id %}

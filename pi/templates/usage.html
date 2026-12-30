@@ -1,4 +1,4 @@
-{# File version: 1 #}
+{# File version: 2 #}
 {% extends "base.html" %}
 {% block title %}Box Usage — CaptureBox{% endblock %}
 {% block content %}
@@ -22,7 +22,7 @@
     <span class="stat-summary-val">{{ s.captures }}</span>
   </div>
   <div class="stat-summary-last">
-    Last activity: {{ s.last_activity[11:16] if s.last_activity else 'Never' }}
+    Last activity: {{ s.last_activity|lt if s.last_activity else 'Never' }}
   </div>
   <a href="{{ url_for('box_events', box_id=s.box_id) }}" class="btn btn-sm" style="margin-top:8px;width:100%">
     View Events
@@ -55,7 +55,7 @@
     <tbody id="ev-body">
       {% for e in events %}
       <tr class="ev-row" data-type="{{ e.event_type }}" data-text="{{ (e.card_uid or '') ~ (e.box_name or e.box_id or '') ~ (e.player_name or '') | lower }}">
-        <td class="small text-muted mono">{{ e.timestamp[:16] }}</td>
+        <td class="small text-muted mono">{{ e.timestamp|lt }}</td>
         <td>{{ e.box_name or e.box_id }}</td>
         <td><span class="event-type event-{{ e.event_type }}">{{ e.event_type }}</span></td>
         <td>

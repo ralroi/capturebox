@@ -1,4 +1,4 @@
-{# File version: 2 #}
+{# File version: 3 #}
 {% extends "base.html" %}
 {% block title %}{{ game.name }} — CaptureBox{% endblock %}
 {% macro hm(m) %}{{ '%d'|format(m // 60) }}h {{ '%02d'|format(m % 60) }}m{% endmacro %}
@@ -11,8 +11,8 @@
 <div class="card">
   <h2 class="card-title">Result</h2>
   <p class="small text-muted">
-    {{ game.scenario_name or '' }} · {{ game.started_at[:16] if game.started_at else '—' }}
-    to {{ 'now (running)' if game.status == 'active' else (game.ended_at[:16] if game.ended_at else '—') }}
+    {{ game.scenario_name or '' }} · {{ game.started_at|lt if game.started_at else '—' }}
+    to {{ 'now (running)' if game.status == 'active' else (game.ended_at|lt if game.ended_at else '—') }}
   </p>
   {% if game.stats %}
   <p style="margin:12px 0">
@@ -70,8 +70,8 @@
       {% for o in periods %}
       <tr><td>{{ o.box_name }}</td>
         <td><span style="color:{{ o.color_hex }}">●</span> {{ o.faction_name }}</td>
-        <td class="small text-muted">{{ o.started_at[:16] }}</td>
-        <td class="small text-muted">{{ o.ended_at[:16] if o.ended_at else 'now' }}</td>
+        <td class="small text-muted">{{ o.started_at|lt }}</td>
+        <td class="small text-muted">{{ o.ended_at|lt if o.ended_at else 'now' }}</td>
         <td>{{ hm(o.minutes) }}</td></tr>
       {% else %}<tr><td colspan="5" class="empty">No captures</td></tr>{% endfor %}
     </tbody>

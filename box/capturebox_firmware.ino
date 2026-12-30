@@ -1,4 +1,4 @@
-// File version: 1
+// File version: 2
 // =============================================================
 //  CaptureBox — capturebox_firmware.ino
 //  Adafruit ESP32 Feather V2 (8MB flash) — v3.1.0
@@ -420,8 +420,28 @@ void checkDecayExpiry() {
     state = ST_NEUTRAL;
 }
 
+// Default team offered to a new card: a different team every time (1,2,3,4,1,...),
+// so players spread over the teams without thinking. The counter is kept over reboots.
+// The first value is random, so several boxes do not all start with blue.
+int _nextRegTeam = 0;
+int pickDefaultRegTeam() {
+    if (_nextRegTeam < 1 || _nextRegTeam > 4) {
+        Preferences p; p.begin("cbcards", true);
+        _nextRegTeam = p.getUChar("nt", 0);
+        p.end();
+        if (_nextRegTeam < 1 || _nextRegTeam > 4) _nextRegTeam = (int)(esp_random() % 4) + 1;
+    }
+    int t = _nextRegTeam, n = 0;
+    while (isFactionBlocked(t) && n < 4) { t = (t % 4) + 1; n++; }   // skip full teams
+    _nextRegTeam = (t % 4) + 1;
+    Preferences p; p.begin("cbcards", false);
+    p.putUChar("nt", (uint8_t)_nextRegTeam);
+    p.end();
+    return t;
+}
+
 void startRegistration(NFCCard& card) {
-    regUID = card.uidStr; regChoice = 1;
+    regUID = card.uidStr; regChoice = pickDefaultRegTeam();
     // If BTN_2 is being held for this tap, its release must not count as "next team"
     _btn2IgnoreNextRelease = (digitalRead(BTN_2) == LOW);
     state = ST_REGISTER;

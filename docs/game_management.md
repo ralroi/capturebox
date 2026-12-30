@@ -24,7 +24,8 @@ You can also download a backup to your own computer (button at the top of the Ma
 
 ## Alerts
 A banner at the top of every page and a pop-up appear when something needs attention:
-- a box is **offline** (no heartbeat for about 3 intervals): critical during a game
+- a box is **down** (4 check-ins missed in a row): critical during a game. The Pi keeps checking; when the box answers again you see "back online"
+- a box is **refused** because its secret code (`HMAC_SECRET`) is not the one on the Pi
 - **battery** below 20 % (warning) or 10 % (critical)
 - a **weak WiFi signal** (below -85 dBm)
 - a box marked **stolen**

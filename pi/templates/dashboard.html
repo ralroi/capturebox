@@ -1,6 +1,6 @@
-{# File version: 2 #}
+{# File version: 3 #}
 {% extends "base.html" %}
-{% from '_signal.html' import connection %}
+{% from '_signal.html' import connection, status, seen %}
 {% block title %}Dashboard — CaptureBox{% endblock %}
 
 {% block content %}
@@ -10,8 +10,8 @@
   <span class="text-muted small">
     {{ 'Current game' if current_game.status == 'active' else 'Last game' }}:
     <strong>{{ current_game.name }}</strong>
-    ({{ current_game.scenario_name or 'scenario ?' }}), started {{ (current_game.started_at or '')[:16] }}
-    {% if current_game.status != 'active' and current_game.ended_at %}— ended {{ current_game.ended_at[:16] }}{% endif %}
+    ({{ current_game.scenario_name or 'scenario ?' }}), started {{ current_game.started_at|lt }}
+    {% if current_game.status != 'active' and current_game.ended_at %}— ended {{ current_game.ended_at|lt }}{% endif %}
   </span>
   {% endif %}
   <span class="refresh-label" id="refresh-label">Refreshing in <span id="countdown">30</span>s</span>
@@ -57,7 +57,7 @@
     <h2 class="card-title">Box Status</h2>
     <table>
       <thead>
-        <tr><th>Box</th><th>Owner</th><th>Battery</th><th>Connection</th><th>Last Seen</th></tr>
+        <tr><th>Box</th><th>Status</th><th>Owner</th><th>Battery</th><th>Connection</th><th>Last Seen</th></tr>
       </thead>
       <tbody>
         {% for b in boxes %}
@@ -69,6 +69,7 @@
             {% if b.stolen %}<span class="tag tag-danger">STOLEN</span>{% endif %}
             {% if not b.active %}<span class="tag tag-muted">OFF</span>{% endif %}
           </td>
+          <td>{{ status(b) }}</td>
           <td>
             {% if b.current_faction %}
             <span class="badge" style="background:{{ b.color_hex }}20;color:{{ b.color_hex }}">
@@ -85,13 +86,13 @@
             </span>
             {% else %}—{% endif %}
           </td>
-          <td>{{ connection(b) }}</td>
+          <td>{% if b.online %}{{ connection(b) }}{% else %}—{% endif %}</td>
           <td class="text-muted small">
-            {% if b.last_heartbeat %}{{ b.last_heartbeat[11:16] }}{% else %}Never{% endif %}
+            {{ seen(b) }}
           </td>
         </tr>
         {% else %}
-        <tr><td colspan="5" class="empty">No boxes registered yet</td></tr>
+        <tr><td colspan="6" class="empty">No boxes registered yet</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -109,7 +110,7 @@
     <tbody>
       {% for e in events %}
       <tr>
-        <td class="small text-muted">{{ e.timestamp[11:16] }}</td>
+        <td class="small text-muted">{{ e.timestamp|lt }}</td>
         <td>{{ e.box_name or e.box_id }}</td>
         <td><span class="event-type event-{{ e.event_type }}">{{ e.event_type }}</span></td>
         <td>

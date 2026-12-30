@@ -1,6 +1,6 @@
-{# File version: 2 #}
+{# File version: 3 #}
 {% extends "base.html" %}
-{% from '_signal.html' import connection %}
+{% from '_signal.html' import connection, status, seen %}
 {% block title %}Boxes — CaptureBox{% endblock %}
 
 {% block content %}
@@ -18,11 +18,7 @@
     <div class="box-indicators">
       {% if b.stolen %}<span class="tag tag-danger">⚠ STOLEN</span>{% endif %}
       {% if not b.active %}<span class="tag tag-muted">INACTIVE</span>{% endif %}
-      {% if b.online %}
-        <span class="tag tag-ok">● Online</span>
-      {% else %}
-        <span class="tag tag-danger">○ Offline</span>
-      {% endif %}
+      {{ status(b) }}
       {% if b.battery_pct is not none %}
       <span class="battery-icon {% if b.battery_pct < 20 %}battery-low{% elif b.battery_pct < 50 %}battery-mid{% else %}battery-ok{% endif %}">
         🔋{{ b.battery_pct }}%
@@ -37,7 +33,7 @@
   <div class="box-owner" style="margin:10px 0">
     {% if b.current_faction %}
     <span class="badge" style="background:{{ b.color_hex }}20;color:{{ b.color_hex }}">
-      ● {{ b.faction_name }} since {{ b.owned_since[11:16] if b.owned_since else '?' }}
+      ● {{ b.faction_name }} since {{ b.owned_since|lt }}
     </span>
     {% else %}
     <span class="badge badge-neutral">○ Neutral</span>
@@ -46,7 +42,7 @@
 
   <div class="box-meta small text-muted">
     {{ 'Connection' if b.online else 'Last connection' }}: {{ connection(b) }} ·
-    Last seen: {{ b.last_heartbeat[11:16] if b.last_heartbeat else 'Never' }} ·
+    Last seen: {{ seen(b) }} ·
     FW: {{ b.firmware_ver or '—' }}
   </div>
 

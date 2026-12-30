@@ -1,4 +1,4 @@
-# File version: 2
+# File version: 3
 """
 CaptureBox — app.py
 Complete Flask web application — all routes
@@ -8,7 +8,7 @@ import json
 import sqlite3
 import hmac
 import hashlib
-from datetime import datetime
+from datetime import datetime, timezone
 from cb_config import HMAC_SECRET, HEARTBEAT_SEC
 from database import (
     init_db, get_db, get_setting, set_setting,
@@ -26,7 +26,7 @@ from database import (
     count_data, remove_all_cards, delete_game_history,
     get_box_cfg, set_box_cfg, clear_box_cfgs, all_box_cfg_keys
 )
-from alerts import get_alerts
+from alerts import get_alerts, note_refused, clear_refused, ago
 from version import APP_VERSION
 from discord_notify import notify_discord
 
@@ -96,6 +96,26 @@ def take_wifi_commands(box_id):
             break                 # the box restarts: send the rest next time
     return out
 
+@app.template_filter('lt')
+def local_time(ts, fmt='%d %b %Y %H:%M:%S'):
+    """The database keeps UTC; pages show the Pi's own time zone, with the date."""
+    if not ts:
+        return '—'
+    return datetime.fromisoformat(ts).replace(tzinfo=timezone.utc).astimezone().strftime(fmt)
+
+def box_texts(b):
+    """Status and last check-in as text, for the page and for its live updates."""
+    label = {'online':  '● Online',
+             'missing': f"◐ No answer ({b['missed']} of 4)",
+             'down':    '○ Down',
+             'never':   '○ Never connected'}[b['status']]
+    seen = 'Never'
+    if b['last_heartbeat']:
+        seen = f"{local_time(b['last_heartbeat'])} ({ago(b['seen_sec'])})"
+    return {'box_id': b['box_id'], 'status': b['status'], 'label': label, 'seen': seen}
+
+app.jinja_env.globals['box_texts'] = box_texts
+
 @app.context_processor
 def inject_globals():
     return {
@@ -103,7 +123,7 @@ def inject_globals():
         'current_game': get_scoreboard_game(),
         'app_version': APP_VERSION,
         'factions': get_factions(),
-        'now': datetime.utcnow().strftime('%H:%M:%S')
+        'now': datetime.now().strftime('%d %b %H:%M:%S')
     }
 
 # =============================================================
@@ -514,6 +534,7 @@ def maintenance_backup():
 @app.route('/api/v1/alerts')
 def api_alerts():
     return jsonify({'alerts': get_alerts(),
+                    'boxes': [box_texts(b) for b in get_all_boxes()],
                     'time': datetime.utcnow().strftime('%H:%M:%S')})
 
 # =============================================================
@@ -575,7 +596,9 @@ def api_checkin():
         return jsonify({'error':'missing box'}),400
 
     if not verify_sig(data):
+        note_refused(box_id, request.remote_addr)
         return jsonify({'error':'bad signature'}), 403
+    clear_refused(box_id)
 
     if not get_box(box_id):
         upsert_box(box_id)
