@@ -1,5 +1,5 @@
 #!/bin/bash
-# File version: 1
+# File version: 2
 # =============================================================
 #  CaptureBox — Complete Install Script
 #  Run from the folder containing the CaptureBox files:
@@ -38,7 +38,7 @@ usermod -a -G dialout $USER
 # 5. Create folder structure
 echo "► Creating folders..."
 mkdir -p $INSTALL_DIR/templates
-mkdir -p $INSTALL_DIR/static/css
+mkdir -p $INSTALL_DIR/static/css $INSTALL_DIR/static/js
 chown -R $USER:$USER $INSTALL_DIR
 
 # 6. Copy project files
@@ -46,6 +46,7 @@ echo "► Copying files..."
 cp "$SCRIPT_DIR"/*.py         $INSTALL_DIR/ 2>/dev/null || true
 cp "$SCRIPT_DIR/templates"/*.html $INSTALL_DIR/templates/ 2>/dev/null || true
 cp "$SCRIPT_DIR/static/css"/*.css $INSTALL_DIR/static/css/ 2>/dev/null || true
+cp "$SCRIPT_DIR/static/js"/*.js   $INSTALL_DIR/static/js/ 2>/dev/null || true
 chown -R $USER:$USER $INSTALL_DIR
 echo "  Files copied"
 

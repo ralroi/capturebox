@@ -1,4 +1,4 @@
-{# File version: 2 #}
+{# File version: 3 #}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -41,6 +41,8 @@
         <span class="nav-icon">📦</span> Boxes</a></li>
       <li><a href="{{ url_for('cards') }}"       class="{% if 'card' in request.endpoint %}active{% endif %}">
         <span class="nav-icon">🃏</span> Cards</a></li>
+      <li><a href="{{ url_for('nfc_admin') }}"   class="{% if request.endpoint=='nfc_admin' %}active{% endif %}">
+        <span class="nav-icon">📡</span> Card Reader</a></li>
 
       <li class="nav-section">CONTROL</li>
       <li><a href="{{ url_for('game_control') }}" class="{% if request.endpoint=='game_control' %}active{% endif %}">

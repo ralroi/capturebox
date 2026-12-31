@@ -1,220 +1,120 @@
-{# File version: 1 #}
+{# File version: 2 #}
 {% extends "base.html" %}
-{% block title %}NFC Scanner — CaptureBox{% endblock %}
+{% block title %}Card Reader — CaptureBox{% endblock %}
 
 {% block content %}
 <div class="page-header">
-  <h1>NFC Scanner</h1>
-  <p style="color:#c0392b"><strong>Not used any more.</strong> This reader shows a shorter ID than the boxes do, so cards registered here will not match. Register cards on a box or type the box's ID on the Cards page.</p>
-  <span class="text-muted small">RC522 on GPIO — SPI</span>
+  <h1>Card Reader</h1>
+  <span class="text-muted small">The reader on the Pi. It reads the same card ID as the boxes.</span>
 </div>
 
-<div class="grid grid-2">
+{% if reader_error %}
+<div class="flash flash-error">{{ reader_error }}</div>
+{% endif %}
 
-  <!-- SCAN PANEL -->
+<div class="maint-grid">
   <div class="card">
-    <h2 class="card-title">Scan a Card</h2>
-    <div class="nfc-scanner-area" id="scanner-area">
-      <div class="nfc-icon" id="nfc-icon">📡</div>
-      <div class="nfc-status" id="nfc-status">Ready to scan</div>
-      <div class="nfc-uid" id="nfc-uid"></div>
+    <h2 class="card-title">1. Scan a card</h2>
+    <div class="reader-area" id="area">
+      <div class="reader-icon">📡</div>
+      <div id="status">Press "Start scan" and hold a card on the reader</div>
+      <div class="reader-uid" id="uid"></div>
+      <div class="small text-muted" id="info"></div>
     </div>
-    <div class="form-row" style="margin-top:16px">
-      <button class="btn btn-primary" id="btn-scan" onclick="startScan()">Start Scan</button>
-      <button class="btn btn-secondary" id="btn-cancel" onclick="cancelScan()" style="display:none">Cancel</button>
+    <div class="reader-buttons">
+      <button class="btn btn-primary" id="btn-scan" type="button">Start scan</button>
+      <button class="btn" id="btn-stop" type="button" style="display:none">Stop</button>
     </div>
   </div>
 
-  <!-- ACTION PANEL -->
-  <div class="card" id="action-panel" style="opacity:0.4;pointer-events:none">
-    <h2 class="card-title">Card Actions</h2>
-
-    <div id="card-info" class="card-info-box" style="display:none"></div>
-
-    <div class="action-section">
-      <h3>Register to Faction</h3>
-      <form method="post" action="{{ url_for('card_register') }}" id="register-form">
-        <input type="hidden" name="uid" id="reg-uid">
-        <div class="faction-selector" id="faction-selector">
-          {% for f in factions %}
-          <label class="faction-option" style="--fc:{{ f.color_hex }}">
-            <input type="radio" name="faction_id" value="{{ f.id }}">
-            <span class="faction-option-inner">
-              <span class="faction-dot-lg" style="background:{{ f.color_hex }}"></span>
-              <span class="faction-option-name">{{ f.name }}</span>
-              <span class="faction-option-sub">{{ f.color_name }}</span>
-            </span>
-          </label>
-          {% endfor %}
-        </div>
-        <div class="form-group" style="margin-top:12px">
-          <input type="text" name="player_name" placeholder="Player name (optional)" class="input">
-        </div>
-        <button type="submit" class="btn btn-primary" style="width:100%">Register Card</button>
+  <div class="card" id="actions" style="display:none">
+    <h2 class="card-title">2. Choose what to do</h2>
+    <form method="post" action="{{ url_for('card_register') }}" style="display:block">
+      <input type="hidden" name="from" value="reader">
+      <input type="hidden" name="uid" id="reg-uid">
+      <input type="hidden" name="card_type" id="reg-type">
+      <div class="team-options">
+        {% for f in factions %}
+        <label class="team-option" style="--fc:{{ f.color_hex }}">
+          <input type="radio" name="faction_id" value="{{ f.id }}" required>
+          <span class="team-dot"></span>
+          <span>{{ f.name }}<br><small class="text-muted">{{ f.color_name }}</small></span>
+        </label>
+        {% endfor %}
+      </div>
+      <input type="text" name="player_name" id="reg-name" placeholder="Player name (optional)" class="input" style="width:100%">
+      <button type="submit" class="btn btn-primary" id="btn-reg" style="width:100%;margin-top:8px">Register card</button>
+    </form>
+    <div class="reader-buttons" id="known" style="display:none">
+      {% for what, label, cls in (('block','Block','btn-warning'),('unblock','Unblock','btn-success'),('reset','Remove card','btn-danger')) %}
+      <form method="post" data-act="{{ what }}" style="margin:0">
+        <input type="hidden" name="from" value="reader">
+        <button class="btn {{ cls }}">{{ label }}</button>
       </form>
+      {% endfor %}
     </div>
-
-    <div class="action-section" style="margin-top:16px">
-      <h3>Other Actions</h3>
-      <div class="action-row">
-        <form method="post" id="reset-form" action="">
-          <button type="submit" class="btn btn-danger"
-                  onclick="return confirm('Reset this card?')">
-            🗑 Reset Card
-          </button>
-        </form>
-        <form method="post" id="block-form" action="">
-          <button type="submit" class="btn btn-warning">🚫 Block Card</button>
-        </form>
-        <form method="post" id="unblock-form" action="">
-          <button type="submit" class="btn btn-success">✓ Unblock</button>
-        </form>
-      </div>
-    </div>
-  </div>
-
-</div>
-
-<!-- HOW TO USE -->
-<div class="card" style="margin-top:20px">
-  <h2 class="card-title">How to Use the NFC Scanner</h2>
-  <div class="how-to-grid">
-    <div class="how-to-step">
-      <span class="step-num">1</span>
-      <div>
-        <strong>Connect RC522</strong>
-        <p>Ensure the RC522 reader is wired to the Pi GPIO. SPI must be enabled in raspi-config.</p>
-      </div>
-    </div>
-    <div class="how-to-step">
-      <span class="step-num">2</span>
-      <div>
-        <strong>Click "Start Scan"</strong>
-        <p>The reader listens for 10 seconds. Hold a card near the reader.</p>
-      </div>
-    </div>
-    <div class="how-to-step">
-      <span class="step-num">3</span>
-      <div>
-        <strong>Card detected</strong>
-        <p>The UID appears and existing registration info loads automatically.</p>
-      </div>
-    </div>
-    <div class="how-to-step">
-      <span class="step-num">4</span>
-      <div>
-        <strong>Take action</strong>
-        <p>Select a faction and register, or use reset/block as needed.</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="info-box" style="margin-top:16px">
-    <strong>Card types:</strong>
-    NTAG213/215/216 and MIFARE Classic are supported game cards.
-    Bank cards (ISO 14443-4) are detected and logged but cannot be registered.
-    The scanner identifies the card type automatically.
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script>
-let scanInterval = null;
-let currentUid = null;
+const $ = id => document.getElementById(id);
+const SCAN_SECONDS = 30;
+let run = 0;                                  // number of the running scan, 0 = none
+let lastRun = 0;
 
-function startScan() {
-  document.getElementById('btn-scan').style.display = 'none';
-  document.getElementById('btn-cancel').style.display = '';
-  document.getElementById('nfc-status').textContent = 'Scanning… hold card near reader';
-  document.getElementById('nfc-icon').classList.add('scanning');
-  document.getElementById('scanner-area').classList.add('scanning');
-
-  // Poll the scan API every 500ms
-  let attempts = 0;
-  scanInterval = setInterval(async () => {
-    attempts++;
-    if (attempts > 20) { cancelScan(); return; } // 10s timeout
-
-    try {
-      const res  = await fetch('/api/nfc/scan');
-      const data = await res.json();
-      if (data.uid) {
-        clearInterval(scanInterval);
-        onCardFound(data);
-      }
-    } catch(e) { console.error(e); }
-  }, 500);
+function show(state, text) {
+  $('area').className = 'reader-area ' + state;
+  $('status').textContent = text;
+  $('btn-scan').style.display = state === 'scanning' ? 'none' : '';
+  $('btn-stop').style.display = state === 'scanning' ? '' : 'none';
 }
 
-function cancelScan() {
-  clearInterval(scanInterval);
-  document.getElementById('btn-scan').style.display = '';
-  document.getElementById('btn-cancel').style.display = 'none';
-  document.getElementById('nfc-status').textContent = 'Ready to scan';
-  document.getElementById('nfc-icon').classList.remove('scanning');
-  document.getElementById('scanner-area').classList.remove('scanning');
-}
-
-function onCardFound(data) {
-  currentUid = data.uid;
-  document.getElementById('nfc-status').textContent = 'Card found!';
-  document.getElementById('nfc-uid').textContent = data.uid;
-  document.getElementById('nfc-icon').textContent = data.card_type === 'bankcard' ? '💳' : '🃏';
-  document.getElementById('scanner-area').classList.remove('scanning');
-  document.getElementById('scanner-area').classList.add('found');
-  document.getElementById('btn-scan').style.display = '';
-  document.getElementById('btn-cancel').style.display = 'none';
-
-  // Enable action panel
-  const panel = document.getElementById('action-panel');
-  panel.style.opacity = '1';
-  panel.style.pointerEvents = '';
-
-  // Set UIDs in forms
-  document.getElementById('reg-uid').value = data.uid;
-  document.getElementById('reset-form').action  = `/cards/${data.uid}/reset`;
-  document.getElementById('block-form').action  = `/cards/${data.uid}/block`;
-  document.getElementById('unblock-form').action = `/cards/${data.uid}/unblock`;
-
-  // Show card info
-  const infoBox = document.getElementById('card-info');
-  if (data.registered) {
-    infoBox.style.display = '';
-    infoBox.innerHTML = `
-      <div class="card-info-row">
-        <span class="card-info-label">Faction</span>
-        <span class="badge" style="background:${data.color_hex}20;color:${data.color_hex}">
-          ${data.faction_name}
-        </span>
-      </div>
-      <div class="card-info-row">
-        <span class="card-info-label">Player</span>
-        <span>${data.player_name || '—'}</span>
-      </div>
-      <div class="card-info-row">
-        <span class="card-info-label">Scans</span>
-        <span>${data.scan_count}</span>
-      </div>
-      <div class="card-info-row">
-        <span class="card-info-label">Type</span>
-        <span>${data.card_type}${data.card_type === 'bankcard' ? ' — cannot register' : ''}</span>
-      </div>`;
-  } else {
-    infoBox.style.display = '';
-    infoBox.innerHTML = `<div class="card-info-row text-muted">
-      ${data.card_type === 'bankcard'
-        ? '💳 Bank card detected — cannot be registered as a game card.'
-        : '🆕 New card — not yet registered. Select a faction below.'
-      }
-    </div>`;
-  }
-
-  // Disable faction selector for bank cards
-  if (data.card_type === 'bankcard') {
-    document.getElementById('faction-selector').style.opacity = '0.4';
-    document.getElementById('faction-selector').style.pointerEvents = 'none';
+async function startScan() {
+  const me = run = ++lastRun;
+  const end = Date.now() + SCAN_SECONDS * 1000;
+  $('uid').textContent = $('info').textContent = '';
+  $('actions').style.display = 'none';
+  show('scanning', 'Hold a card on the reader…');
+  while (run === me) {
+    let d;
+    try { d = await (await fetch('/api/nfc/scan')).json(); }
+    catch (e) { d = { error: 'The Pi does not answer' }; }
+    if (run !== me) return;                   // stopped in the meantime
+    if (d.error) { run = 0; show('', d.error); return; }
+    if (d.uid)   { run = 0; found(d); return; }
+    if (Date.now() > end) { run = 0; show('', 'No card seen. Try again.'); return; }
+    await new Promise(r => setTimeout(r, 150));
   }
 }
+function stopScan() { run = 0; show('', 'Stopped'); }
+
+function found(d) {
+  $('uid').textContent = d.uid;
+  if (d.card_type === 'bankcard') {
+    show('', 'This is a bank card or phone. It cannot be used in the game.');
+    return;
+  }
+  show('found', d.registered ? 'Known card' : 'New card');
+  $('info').textContent = !d.registered ? 'Not registered yet: choose a team' :
+    [d.faction_name, d.player_name, d.scan_count + ' scans', d.blocked ? 'BLOCKED' : ''].filter(Boolean).join(' · ');
+  $('reg-uid').value  = d.uid;
+  $('reg-type').value = d.card_type;
+  $('reg-name').value = d.player_name || '';
+  document.querySelectorAll('[name=faction_id]').forEach(r => r.checked = d.registered && +r.value === d.faction_id);
+  $('btn-reg').textContent = d.registered ? 'Save changes' : 'Register card';
+  $('known').style.display = d.registered ? '' : 'none';
+  document.querySelectorAll('[data-act]').forEach(f => {
+    f.action = '/cards/' + encodeURIComponent(d.uid) + '/' + f.dataset.act;
+    f.style.display = (f.dataset.act === 'block' && d.blocked) || (f.dataset.act === 'unblock' && !d.blocked) ? 'none' : '';
+    f.onsubmit = () => f.dataset.act !== 'reset' || confirm('Remove card ' + d.uid + ' from the game?');
+  });
+  $('actions').style.display = '';
+}
+
+$('btn-scan').onclick = startScan;
+$('btn-stop').onclick = stopScan;
+if (new URLSearchParams(location.search).has('scan')) startScan();
 </script>
 {% endblock %}

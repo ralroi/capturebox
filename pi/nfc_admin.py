@@ -1,20 +1,12 @@
-# File version: 1
+# File version: 2
 """
 CaptureBox — NFC Admin Tool (RC522 on Pi)
 Run standalone: python nfc_admin.py
 Or called via web UI through /nfc route
 """
 
-import time
-import sys
-import json
-
-# Guard import so app.py can import functions without RPi hardware
-try:
-    import mfrc522
-    HAS_NFC = True
-except ImportError:
-    HAS_NFC = False
+import card_reader
+HAS_NFC = card_reader.check() is None
 
 from database import (
     get_card, register_card, reset_card, block_card,
@@ -29,42 +21,6 @@ BANNER = """
 ║      CaptureBox NFC Admin Tool        ║
 ╚═══════════════════════════════════════╝
 """
-
-# =============================================================
-#  CORE NFC FUNCTIONS (used by both CLI and web socket)
-# =============================================================
-def read_card_uid(reader, timeout=10):
-    """Scan for a card, return UID string or None on timeout."""
-    start = time.time()
-    while time.time() - start < timeout:
-        uid, _ = reader.scan()
-        if uid:
-            return '-'.join(str(x) for x in uid)
-        time.sleep(0.2)
-    return None
-
-def detect_card_type(reader):
-    """
-    Try to distinguish NTAG/MIFARE from bank cards.
-    Bank cards (ISO 14443-4) respond to RATS command.
-    Returns: 'ntag', 'mifare', 'bankcard', 'unknown'
-    """
-    try:
-        uid, card_type_byte = reader.scan()
-        if card_type_byte is None:
-            return 'unknown'
-        # SAK byte 0x20 = ISO 14443-4 compliant = likely bank card
-        if card_type_byte == 0x20:
-            return 'bankcard'
-        # SAK 0x00 = MIFARE Ultralight / NTAG
-        if card_type_byte == 0x00:
-            return 'ntag'
-        # SAK 0x08 = MIFARE Classic 1K
-        if card_type_byte == 0x08:
-            return 'mifare'
-        return 'unknown'
-    except Exception:
-        return 'unknown'
 
 # =============================================================
 #  CLI INTERFACE
@@ -84,7 +40,7 @@ def print_card_info(uid):
     else:
         print("  Status   : Not registered (blank)")
 
-def menu_register(reader, uid):
+def menu_register(uid):
     print("\n  Available factions:")
     blocked = get_blocked_factions()
     available = []
@@ -118,14 +74,11 @@ def main():
     init_db()
 
     if not HAS_NFC:
-        print("  ⚠  mfrc522 library not found.")
-        print("  Install: pip install mfrc522")
+        print(f"  ⚠  {card_reader.check()}")
         print("  Running in demo mode — no hardware scanning.\n")
         uid = input("  Enter UID manually to test (or q to quit): ").strip()
         if uid.lower() == 'q':
             return
-    else:
-        reader = mfrc522.SimpleMFRC522()
 
     while True:
         print("""
@@ -157,9 +110,12 @@ def main():
 
         if HAS_NFC:
             print("\n  Hold card near reader... (10 sec timeout)")
-            uid = read_card_uid(reader)
+            uid, kind = card_reader.scan(10)
             if not uid:
                 print("  No card detected.")
+                continue
+            if kind == 'bankcard':
+                print("  This is a bank card or phone, it cannot be used in the game.")
                 continue
         else:
             uid = input("  Enter UID: ").strip()
@@ -169,7 +125,7 @@ def main():
 
         elif choice == '2':
             print_card_info(uid)
-            menu_register(reader if HAS_NFC else None, uid)
+            menu_register(uid)
 
         elif choice == '3':
             card = get_card(uid)

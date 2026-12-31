@@ -1,4 +1,4 @@
-# File version: 3
+# File version: 4
 """
 CaptureBox — app.py
 Complete Flask web application — all routes
@@ -26,6 +26,7 @@ from database import (
     count_data, remove_all_cards, delete_game_history,
     get_box_cfg, set_box_cfg, clear_box_cfgs, all_box_cfg_keys
 )
+import card_reader
 from alerts import get_alerts, note_refused, clear_refused, ago
 from version import APP_VERSION
 from discord_notify import notify_discord
@@ -311,92 +312,74 @@ def cards():
     return render_template('cards.html',
         cards=get_all_cards(), factions=get_factions())
 
+def cards_back():
+    """Back to the page the form was on: the card reader page or the list of cards."""
+    if request.form.get('from') == 'reader':
+        return redirect(url_for('nfc_admin', scan=1))
+    return redirect(url_for('cards'))
+
 @app.route('/cards/register', methods=['POST'])
 def card_register():
     uid     = request.form.get('uid','').strip()
     faction = request.form.get('faction_id')
     name    = request.form.get('player_name','').strip()
+    kind    = request.form.get('card_type')
     if not uid or not faction:
         flash('UID and faction are required','error')
-        return redirect(url_for('cards'))
-    register_card(uid, int(faction), player_name=name or None, card_type='manual')
+        return cards_back()
+    register_card(uid, int(faction), player_name=name or None, card_type=kind if kind in ('ntag','mifare') else 'manual')
     flash(f'Card {uid} registered','success')
-    return redirect(url_for('cards'))
+    return cards_back()
 
 @app.route('/cards/<uid>/reset', methods=['POST'])
 def card_reset(uid):
     reset_card(uid)
     flash(f'Card {uid} reset','success')
-    return redirect(url_for('cards'))
+    return cards_back()
 
 @app.route('/cards/<uid>/block', methods=['POST'])
 def card_block(uid):
     block_card(uid, True)
     flash(f'Card {uid} blocked','warning')
-    return redirect(url_for('cards'))
+    return cards_back()
 
 @app.route('/cards/<uid>/unblock', methods=['POST'])
 def card_unblock(uid):
     block_card(uid, False)
     flash(f'Card {uid} unblocked','success')
-    return redirect(url_for('cards'))
+    return cards_back()
 
 # =============================================================
-#  NFC ADMIN
+#  CARD READER ON THE PI (RC522)
 # =============================================================
 @app.route('/nfc')
 def nfc_admin():
-    return render_template('nfc_admin.html', factions=get_factions())
-
-_nfc_reader = None
-
-def get_nfc_reader():
-    global _nfc_reader
-    if _nfc_reader is None:
-        try:
-            import RPi.GPIO as GPIO
-            GPIO.setwarnings(False)
-            import mfrc522
-            _nfc_reader = mfrc522.SimpleMFRC522()
-        except Exception as e:
-            return None, str(e)
-    return _nfc_reader, None
+    return render_template('nfc_admin.html', factions=get_factions(),
+                           reader_error=card_reader.check())
 
 @app.route('/api/nfc/scan')
 def api_nfc_scan():
     try:
-        reader, err = get_nfc_reader()
-        if err:
-            return jsonify({'error': err}), 500
-        uid, text = reader.read_no_block()
-        if not uid:
-            return jsonify({'uid': None})
-        uid_str   = str(uid)
-        card_type = 'ntag' if uid > 0xFFFFFFFFFF else 'mifare'
-        card = get_card(uid_str)
-        if card:
-            faction = next((f for f in get_factions() if f['id']==card['faction_id']),None)
-            return jsonify({
-                'uid': uid_str, 'card_type': card_type, 'registered': True,
-                'faction_id': card['faction_id'],
-                'faction_name': faction['name'] if faction else '?',
-                'color_hex': faction['color_hex'] if faction else '#888',
-                'player_name': card['player_name'],
-                'scan_count': card['scan_count'],
-                'blocked': bool(card['blocked']),
-            })
-        return jsonify({'uid': uid_str, 'card_type': card_type, 'registered': False})
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
+        uid, card_type = card_reader.scan()
+    except card_reader.ReaderError as e:
+        return jsonify({'error': str(e)}), 503
+    if not uid:
+        return jsonify({'uid': None})
+    out = {'uid': uid, 'card_type': card_type, 'registered': False}
+    card = get_card(uid)
+    if card:
+        faction = next((f for f in get_factions() if f['id'] == card['faction_id']), None)
+        out.update(registered=True, faction_id=card['faction_id'],
+                   faction_name=faction['name'] if faction else '?',
+                   color_hex=faction['color_hex'] if faction else '#888',
+                   player_name=card['player_name'], scan_count=card['scan_count'],
+                   blocked=bool(card['blocked']))
+    return jsonify(out)
 
 @app.route('/api/nfc/status')
 def api_nfc_status():
-    try:
-        import mfrc522
-        reader, err = get_nfc_reader()
-        return jsonify({'available': err is None, 'error': err})
-    except ImportError:
-        return jsonify({'available': False, 'error': 'mfrc522 not installed'})
+    err = card_reader.check()
+    return jsonify({'available': err is None, 'error': err})
 
 # =============================================================
 #  GAME CONTROL

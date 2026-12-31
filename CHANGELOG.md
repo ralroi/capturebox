@@ -5,6 +5,13 @@ raise its number by 1 (`python3 tools/versions.py bump <file>` or `python3 tools
 and add a line below. The box firmware version is in `box/version.h`, the Pi version in `pi/version.py`.
 Newest entry on top.
 
+## Pi 1.3.0 — 2026-12-31
+
+- **Card Reader page is back in the menu.** Hold a card on the RC522 reader of the Pi to register it, change its team or player name, block or remove it. After saving, it waits for the next card. (`nfc_admin.html`, `app.py`, `base.html`, `cards.html`, `style.css`)
+- **The Pi reader now gives the full card ID, the same as the boxes.** That was why the page was hidden before. Bank cards and phones are refused, as on the boxes. The `mfrc522` package is no longer needed. (`card_reader.py`, `nfc_admin.py`, `requirements.txt`)
+- The menu shows all its items on smaller screens. (`style.css`)
+- A fresh install also copies the alert script. (`install.sh`)
+
 ## Box 1.0.7 — 2026-12-31
 
 - **Removed cards stay removed.** When the last card was removed on the Pi, the empty list was not saved on the box and the old cards were back after a restart. Boxes ask the Pi once for the full card list after this update. (`cards.h`)

@@ -10,6 +10,15 @@ Open the game from the history table in Game Control and choose:
 - **Remove details, keep result:** players, captures and events go. The number of cards and the time per team stay.
 - **Remove game completely:** the result goes too.
 
+## Registering cards on the Pi (Card Reader page)
+
+1. Open **Card Reader** in the menu and press **Start scan**.
+2. Hold a card on the reader of the Pi.
+3. Choose a team, type a name if you like, and press **Register card**.
+
+The page then waits for the next card. The boxes learn the new card by themselves, usually within a minute.
+A card that is already known can get another team or name here, or be blocked or removed.
+
 ## Cleaning up between games (Maintenance page)
 Locked while a game is running or paused. A backup is made on the Pi first (the newest 20 are kept in `backups/`). Each action asks you to type `DELETE`.
 

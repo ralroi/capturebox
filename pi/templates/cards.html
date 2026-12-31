@@ -1,4 +1,4 @@
-{# File version: 2 #}
+{# File version: 3 #}
 {% extends "base.html" %}
 {% block title %}Cards — CaptureBox{% endblock %}
 
@@ -9,7 +9,8 @@
 
 <div class="info-box" style="margin-bottom:20px">
   Cards are identified by their ID only; nothing is written on the cards.
-  The easiest way to add a card is to tap it on any box and choose the team there.
+  The easiest way to add a card is to tap it on any box and choose the team there,
+  or hold it on the <a href="{{ url_for('nfc_admin', scan=1) }}">card reader of the Pi</a>.
   Changes made on this page reach the boxes within a heartbeat or two (WiFi or LoRa).
 </div>
 

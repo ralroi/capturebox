@@ -1,4 +1,4 @@
-/* File version: 3 */
+/* File version: 4 */
 /* =============================================================
    CaptureBox Dashboard — style.css
    Place in /home/pi/capturebox/static/style.css
@@ -383,10 +383,10 @@ tbody tr:hover {
     white-space: nowrap;
 }
 
-/* phones / narrow screens: logo + status on one row, links scroll below */
-@media (max-width: 900px) {
+/* not wide enough for one row: logo + status on top, all links below */
+@media (max-width: 1500px) {
     .sidebar { flex-wrap: wrap; gap: 8px 12px; }
-    .nav-links { order: 3; flex-basis: 100%; }
+    .nav-links { order: 3; flex-basis: 100%; flex-wrap: wrap; }
     .sidebar-footer { margin-left: auto; }
 }
 
@@ -509,3 +509,18 @@ a { color: #6cb6f0; }
 .status-down    { color: var(--red); }
 .status-never   { color: var(--text-muted); }
 .toast-ok { border-left: 5px solid var(--green); }
+
+/* Card reader page */
+.reader-area { text-align: center; padding: 28px 12px; border: 2px dashed rgba(255,255,255,0.2); border-radius: var(--radius); }
+.reader-area.scanning { border-color: var(--blue); }
+.reader-area.found    { border-color: var(--green); border-style: solid; }
+.reader-icon   { font-size: 2.6rem; }
+.reader-area.scanning .reader-icon { animation: reader-pulse 1.2s ease-in-out infinite; }
+@keyframes reader-pulse { 50% { opacity: 0.35; } }
+.reader-uid    { font-family: monospace; font-size: 1.15rem; margin-top: 8px; word-break: break-all; }
+.reader-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.team-options  { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
+.team-option   { display: flex; align-items: center; gap: 8px; padding: 10px; border: 2px solid rgba(255,255,255,0.15);
+                 border-radius: 8px; cursor: pointer; }
+.team-option:has(input:checked) { border-color: var(--fc); }
+.team-dot      { width: 14px; height: 14px; border-radius: 50%; background: var(--fc); flex: none; }

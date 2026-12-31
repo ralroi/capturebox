@@ -1,8 +1,7 @@
-# File version: 1
+# File version: 2
 # CaptureBox — Pi Python dependencies
 flask
 waitress
-mfrc522
 spidev
 RPi.GPIO
 smbus2
