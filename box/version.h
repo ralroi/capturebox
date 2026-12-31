@@ -1,4 +1,4 @@
-// File version: 6
+// File version: 7
 // =============================================================
 //  CaptureBox — version.h
 //  The firmware version reported to the Pi (shown on the Boxes page).
@@ -9,4 +9,4 @@
 #ifdef FIRMWARE_VER
 #undef FIRMWARE_VER
 #endif
-#define FIRMWARE_VER "1.0.6"
+#define FIRMWARE_VER "1.0.7"

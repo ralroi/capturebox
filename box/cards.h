@@ -1,4 +1,4 @@
-// File version: 1
+// File version: 2
 // =============================================================
 //  CaptureBox — cards.h
 //  The box's copy of the Pi's card table: card ID -> team.
@@ -73,7 +73,10 @@ void cardsSave() {
     }
     Preferences p; p.begin("cbcards", false);
     p.putUInt("ver", cardVersion);
-    p.putBytes("tab", buf, _cn * 9);
+    // putBytes() ignores an empty list, so the old cards would be back after a restart
+    if (_cn > 0) p.putBytes("tab", buf, _cn * 9);
+    else if (p.isKey("tab")) p.remove("tab");
+    p.putUChar("fmt", 1);
     p.end();
 }
 
@@ -90,6 +93,9 @@ void cardsLoad() {
             _cteam[i] = buf[i * 9 + 8];
         }
     }
+    // Saved by firmware before 1.0.7: the list can hold cards that were removed on the
+    // Pi. Ask the Pi once for all changes again.
+    if (p.getUChar("fmt", 0) < 1) cardVersion = 0;
     p.end();
     Serial.printf("[Cards] %d cards in local copy, revision %u\n", _cn, (unsigned)cardVersion);
 }
