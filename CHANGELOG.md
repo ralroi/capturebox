@@ -5,6 +5,14 @@ raise its number by 1 (`python3 tools/versions.py bump <file>` or `python3 tools
 and add a line below. The box firmware version is in `box/version.h`, the Pi version in `pi/version.py`.
 Newest entry on top.
 
+## Box 1.0.6 — 2026-12-31
+
+- **A box that loses WiFi reconnects by itself.** It tries again every 30 seconds (every minute when LoRa takes over) without stopping the game, and checks in as soon as it is back. Also when WiFi was not there at start-up. Before, it stayed offline until a restart. (`wifi_comms.h`, `capturebox_firmware.ino`)
+- **No switch to LoRa without a working LoRa radio**, whatever the signal or the WiFi mode setting. (`wifi_comms.h`)
+- "WiFi only" no longer switches to LoRa on a weak signal, and "forced LoRa" can be switched back over LoRa. (`wifi_comms.h`)
+- The start-up log shows what answers on the card reader wires and the chip number of the LoRa radio. (`nfc.h`, `lora_comms.h`)
+- The card reader no longer gets SDA/SCL as its IRQ/RESET pins. (`nfc.h`)
+
 ## Pi 1.2.0 / Box 1.0.5 — 2026-12-30
 
 ### Pi

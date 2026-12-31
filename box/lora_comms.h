@@ -1,4 +1,4 @@
-// File version: 1
+// File version: 2
 // =============================================================
 //  CaptureBox — lora_comms.h
 //  SX1276 LoRa via SPI — compact protocol
@@ -15,7 +15,13 @@ bool loraInit() {
     SPI.begin(LORA_SCK, LORA_MISO, LORA_MOSI, LORA_CS);
     LoRa.setPins(LORA_CS, LORA_RST, LORA_IRQ);
     if (!LoRa.begin(LORA_FREQ)) {
-        Serial.println("[LoRa] Init failed — check wiring");
+        // Chip number: 12 = SX1276 answers. 00 or FF = nothing on the SPI wires.
+        SPI.beginTransaction(SPISettings(1000000, MSBFIRST, SPI_MODE0));
+        digitalWrite(LORA_CS, LOW);
+        SPI.transfer(0x42); uint8_t id = SPI.transfer(0x00);
+        digitalWrite(LORA_CS, HIGH);
+        SPI.endTransaction();
+        Serial.printf("[LoRa] Init failed — check wiring (chip number %02X, expected 12)\n", id);
         return false;
     }
     LoRa.setSpreadingFactor(10);

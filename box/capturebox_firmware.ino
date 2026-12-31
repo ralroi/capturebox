@@ -1,4 +1,4 @@
-// File version: 2
+// File version: 3
 // =============================================================
 //  CaptureBox — capturebox_firmware.ino
 //  Adafruit ESP32 Feather V2 (8MB flash) — v3.1.0
@@ -236,11 +236,7 @@ void handleCommand(PiMessage& msg) {
     } else if (cmd == CMD_WIFI_CRED) {
         updateWifiCredentials(msg.doc["ssid"]|"", msg.doc["pass"]|"", msg.doc["ip"]|"");
     } else if (cmd == CMD_WIFI_MODE) {
-        S.wifiMode = msg.doc["m"]|0; settingsSave();
-        if (S.wifiMode == 2) {
-            WiFi.disconnect(); WiFi.mode(WIFI_OFF);
-            commsMode = MODE_LORA_FORCED;
-        }
+        S.wifiMode = msg.doc["m"]|0; settingsSave();   // checkCommsMode() does the switching
     } else if (cmd == "cards") {
         cardsApplySync(msg.doc.as<JsonVariantConst>());
     } else if (cmd == CMD_RESEND) {
@@ -577,7 +573,7 @@ void setup() {
     markActivity();
 
     Serial.printf("[Boot] Ready comms=%s pwr=%ddBm\n",
-        commsMode == MODE_WIFI ? "WiFi" : "LoRa", S.loraTxPower);
+        commsMode == MODE_WIFI ? "WiFi" : _loraReady ? "LoRa" : "offline", S.loraTxPower);
 }
 
 // =============================================================
@@ -619,6 +615,7 @@ void loop() {
 
     updateBattery();
 
+    if (_wifiRestored) { _wifiRestored = false; lastHeartbeat = now - S.heartbeatMs - 1; }
     if (now - lastHeartbeat > S.heartbeatMs) {
         lastHeartbeat = now;
         String hb = buildHeartbeat(currentFaction, batteryPct);

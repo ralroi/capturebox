@@ -1,4 +1,4 @@
-// File version: 1
+// File version: 2
 // =============================================================
 //  CaptureBox — nfc.h
 //  PN532 NFC over I²C — POLLING mode (more reliable than IRQ)
@@ -10,7 +10,8 @@
 #include <Adafruit_PN532.h>
 #include "config.h"
 
-Adafruit_PN532 nfc(NFC_SDA, NFC_SCL);
+// The two numbers are the IRQ and RESET pins (not SDA/SCL). Neither is wired: -1.
+Adafruit_PN532 nfc(-1, -1);
 
 bool     _nfcReady = false;
 uint32_t _lastUID  = 0;
@@ -30,12 +31,23 @@ struct NFCCard {
     bool     valid;
 };
 
+// Start-up help: which devices answer on the two reader wires?
+static void i2cReport() {
+    int n = 0;
+    for (uint8_t a = 8; a < 120; a++) {
+        Wire.beginTransmission(a);
+        if (Wire.endTransmission() == 0) { Serial.printf("[I2C] Device at 0x%02X\n", a); n++; }
+    }
+    if (!n) Serial.println("[I2C] Nothing answers on SDA/SCL (the reader should be at 0x24)");
+}
+
 bool nfcInit() {
     Wire.begin(NFC_SDA, NFC_SCL);
     nfc.begin();
     uint32_t ver = nfc.getFirmwareVersion();
     if (!ver) {
         Serial.println("[NFC] PN532 not found — check wiring and DIP switches (Elechouse: channel 1 ON, channel 2 OFF)");
+        i2cReport();
         return false;
     }
     Serial.printf("[NFC] PN532 v%d.%d\n", (ver>>16)&0xFF, (ver>>8)&0xFF);

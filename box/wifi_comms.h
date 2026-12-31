@@ -1,4 +1,4 @@
-// File version: 2
+// File version: 3
 // =============================================================
 //  CaptureBox — wifi_comms.h
 //  WiFiManager captive portal + auto WiFi/LoRa switching
@@ -9,7 +9,9 @@
 #include <WiFiManager.h>
 #include <HTTPClient.h>
 #include <time.h>
+#include <esp_wifi.h>
 #include "comms.h"
+#include "lora_comms.h"
 
 CommsMode commsMode    = MODE_WIFI;
 bool    _wifiConnected = false;
@@ -21,8 +23,11 @@ unsigned long _lastWifiCheck = 0;
 // --------------------------------------------------------
 //  NTP TIME
 // --------------------------------------------------------
+// Starts the clock sync in the background (does not wait for the answer).
+void timeStart() { configTime(3600, 3600, "pool.ntp.org", "time.nist.gov"); }
+
 void ntpSync() {
-    configTime(3600, 3600, "pool.ntp.org", "time.nist.gov");
+    timeStart();
     struct tm ti; int t=0;
     while (!getLocalTime(&ti) && t++<10) delay(500);
     _ntpSynced = getLocalTime(&ti);
@@ -30,15 +35,27 @@ void ntpSync() {
 }
 
 int getCurrentHour() {
-    if (!_ntpSynced) return -1;
     struct tm ti;
-    return getLocalTime(&ti) ? ti.tm_hour : -1;
+    return getLocalTime(&ti, 0) ? ti.tm_hour : -1;
 }
 
 // --------------------------------------------------------
 //  WIFI INIT (WiFiManager captive portal)
 // --------------------------------------------------------
+// The network that worked last, kept in memory for reconnecting.
+static String _netSsid = "", _netPass = "";
+static void wifiRemember() { _netSsid = WiFi.SSID(); _netPass = WiFi.psk(); }
+
 bool wifiInit() {
+    // Network saved by the setup portal: needed when WiFi is not there at start-up
+    WiFi.mode(WIFI_STA);
+    wifi_config_t wc;
+    if (esp_wifi_get_config(WIFI_IF_STA, &wc) == ESP_OK) {
+        char s[33] = {0}, k[65] = {0};
+        memcpy(s, wc.sta.ssid, 32); memcpy(k, wc.sta.password, 64);
+        _netSsid = s; _netPass = k;
+    }
+
     // Try saved custom credentials first
     Preferences p; p.begin("wifi_creds",true);
     String ssid = p.getString("ssid","");
@@ -53,7 +70,7 @@ bool wifiInit() {
         int t=0;
         while (WiFi.status()!=WL_CONNECTED && t++<20) delay(500);
         if (WiFi.status()==WL_CONNECTED) {
-            _wifiConnected=true; _wifiRSSI=WiFi.RSSI();
+            _wifiConnected=true; _wifiRSSI=WiFi.RSSI(); wifiRemember();
             Serial.printf("[WiFi] Connected RSSI=%d\n",_wifiRSSI);
             ntpSync(); return true;
         }
@@ -66,7 +83,7 @@ bool wifiInit() {
 
     bool ok = wm.autoConnect(AP_NAME, AP_PASSWORD);
     if (ok) {
-        _wifiConnected=true; _wifiRSSI=WiFi.RSSI();
+        _wifiConnected=true; _wifiRSSI=WiFi.RSSI(); wifiRemember();
         String newip = String(piParam.getValue());
         if (newip.length()>6) {
             _piBase="http://"+newip+":"+String(PI_PORT);
@@ -77,42 +94,110 @@ bool wifiInit() {
         ntpSync(); return true;
     }
     commsMode=MODE_LORA;
-    Serial.println("[WiFi] Not connected — LoRa fallback");
+    Serial.println("[WiFi] Not connected — will keep trying");
     return false;
 }
 
 // --------------------------------------------------------
 //  AUTO MODE SWITCHING
+//  WiFi lost, or too weak while LoRa works -> LoRa. From then on WiFi is tried
+//  again regularly, without blocking the game, until it is back.
+//  Without a working LoRa radio the box never leaves a weak WiFi network.
 // --------------------------------------------------------
+#define WIFI_LOST_MS         20000UL   // this long without WiFi = lost
+#define WIFI_TRY_MS          15000UL   // how long one attempt may take
+#define WIFI_RETRY_MS        30000UL   // pause between attempts, no LoRa radio
+#define WIFI_RETRY_LORA_MS   60000UL   // pause between attempts, LoRa takes over
+
+bool wifiPortalActive();               // defined below
+
+bool _wifiRestored = false;            // set when WiFi came back: loop() checks in at once
+static unsigned long _wifiLostMs  = 0; // when the connection dropped (0 = not lost)
+static unsigned long _wifiTryMs   = 0; // when the running attempt started
+static unsigned long _wifiPauseMs = 0; // start of the pause between two attempts
+static unsigned long _wifiPause   = 0; // length of that pause (0 = try now)
+static bool _wifiTrying  = false;
+static bool _wifiWasWeak = false;      // left WiFi because of a weak signal
+static bool _wifiAltNet  = false;      // attempts alternate between the two known networks
+
+static void _wifiOff() { WiFi.disconnect(); WiFi.mode(WIFI_OFF); _wifiConnected = false; _wifiTrying = false; }
+static void _wifiPauseFor(unsigned long now, unsigned long ms) { _wifiPauseMs = now; _wifiPause = ms; }
+
+static void _wifiStartTry(unsigned long now) {
+    Preferences p; p.begin("wifi_creds", true);
+    String ssid = p.getString("ssid", ""), pass = p.getString("pass", "");
+    p.end();
+    // Two networks can be known: the last one that worked and the one sent by the Pi.
+    if (_netSsid.length() && (!ssid.length() || !_wifiAltNet)) { ssid = _netSsid; pass = _netPass; }
+    _wifiAltNet = !_wifiAltNet;
+    if (!ssid.length()) { _wifiPauseFor(now, WIFI_RETRY_LORA_MS); return; }   // nothing known yet
+    Serial.println("[WiFi] Trying to reconnect");
+    WiFi.persistent(false);            // do not write to flash at every attempt
+    WiFi.mode(WIFI_STA);
+    WiFi.begin(ssid.c_str(), pass.c_str());
+    _wifiTryMs = now; _wifiTrying = true;
+}
+
 void checkCommsMode(unsigned long now) {
-    if (S.wifiMode==2) {
+    if (wifiPortalActive()) { _wifiTrying = false; _wifiPause = 0; _wifiLostMs = 0; return; }
+
+    if (S.wifiMode==2 && _loraReady) {
         if (commsMode!=MODE_LORA_FORCED) {
-            WiFi.disconnect(); WiFi.mode(WIFI_OFF);
+            _wifiOff();
             commsMode=MODE_LORA_FORCED;
             Serial.println("[Comms] Forced LoRa");
         }
         return;
     }
-    if (now-_lastWifiCheck < WIFI_CHECK_MS) return;
-    _lastWifiCheck=now;
+    if (commsMode==MODE_LORA_FORCED) { // no longer forced: go back to WiFi
+        commsMode=MODE_LORA; _wifiWasWeak=false; _wifiPause=0;
+    }
 
-    if (WiFi.status()!=WL_CONNECTED) {
-        if (commsMode==MODE_WIFI) {
-            WiFi.mode(WIFI_OFF); _wifiConnected=false;
-            commsMode=MODE_LORA;
-            Serial.println("[Comms] WiFi lost → LoRa");
+    bool canLora = _loraReady && S.wifiMode==0;    // may a weak signal send us to LoRa?
+    bool up = (WiFi.status()==WL_CONNECTED);
+
+    if (commsMode==MODE_WIFI) {
+        if (!up) {
+            if (_wifiLostMs==0) { _wifiLostMs = now ? now : 1; return; }
+            if (now-_wifiLostMs < WIFI_LOST_MS) return;
+            _wifiLostMs=0; _wifiOff(); commsMode=MODE_LORA;
+            _wifiWasWeak=false; _wifiPause=0;      // first attempt right away
+            Serial.println("[Comms] WiFi lost");
+            return;
+        }
+        _wifiLostMs=0;
+        if (now-_lastWifiCheck < WIFI_CHECK_MS) return;
+        _lastWifiCheck=now;
+        _wifiRSSI=WiFi.RSSI();
+        if (canLora && _wifiRSSI<S.rssiPoor) {
+            _wifiOff(); commsMode=MODE_LORA;
+            _wifiWasWeak=true; _wifiPauseFor(now, WIFI_CHECK_MS);
+            Serial.printf("[Comms] RSSI %d poor -> LoRa\n",_wifiRSSI);
         }
         return;
     }
-    _wifiRSSI=WiFi.RSSI();
-    if (_wifiRSSI<S.rssiPoor && commsMode==MODE_WIFI) {
-        WiFi.disconnect(); WiFi.mode(WIFI_OFF);
-        _wifiConnected=false; commsMode=MODE_LORA;
-        Serial.printf("[Comms] RSSI %d poor → LoRa\n",_wifiRSSI);
-    } else if (_wifiRSSI>S.rssiGood && commsMode==MODE_LORA) {
-        WiFi.mode(WIFI_STA); WiFi.reconnect(); delay(2000);
-        _wifiConnected=(WiFi.status()==WL_CONNECTED);
-        if (_wifiConnected) { commsMode=MODE_WIFI; Serial.printf("[Comms] RSSI %d → WiFi\n",_wifiRSSI); }
+
+    // On LoRa (or offline): keep trying to get WiFi back
+    if (_wifiTrying && up) {
+        _wifiTrying=false;
+        _wifiRSSI=WiFi.RSSI();
+        if (canLora && _wifiRSSI < (_wifiWasWeak ? S.rssiGood : S.rssiPoor)) {
+            Serial.printf("[Comms] WiFi still weak (%d), staying on LoRa\n",_wifiRSSI);
+            _wifiOff(); _wifiWasWeak=true; _wifiPauseFor(now, WIFI_CHECK_MS);
+            return;
+        }
+        wifiRemember();
+        _wifiConnected=true; commsMode=MODE_WIFI;
+        _wifiWasWeak=false; _wifiAltNet=false; _wifiLostMs=0; _lastWifiCheck=now;
+        _wifiRestored=true;
+        timeStart();
+        Serial.printf("[Comms] WiFi is back, RSSI %d\n",_wifiRSSI);
+    } else if (_wifiTrying) {
+        if (now-_wifiTryMs < WIFI_TRY_MS) return;
+        _wifiOff();
+        _wifiPauseFor(now, _loraReady ? WIFI_RETRY_LORA_MS : WIFI_RETRY_MS);
+    } else if (_wifiPause==0 || now-_wifiPauseMs >= _wifiPause) {
+        _wifiStartTry(now);
     }
 }
 
@@ -135,7 +220,7 @@ void updateWifiCredentials(const String& ssid, const String& pass,
         int t=0;
         while (WiFi.status()!=WL_CONNECTED && t++<20) delay(500);
         _wifiConnected=(WiFi.status()==WL_CONNECTED);
-        if (_wifiConnected) { commsMode=MODE_WIFI; _wifiRSSI=WiFi.RSSI(); }
+        if (_wifiConnected) { commsMode=MODE_WIFI; _wifiRSSI=WiFi.RSSI(); wifiRemember(); }
     }
 }
 
@@ -266,7 +351,7 @@ void wifiPortalClose(bool applyChanges) {
     if (WiFi.status() == WL_CONNECTED) {
         _wifiConnected = true; _wifiRSSI = WiFi.RSSI();
         commsMode = MODE_WIFI;
-        ntpSync();
+        wifiRemember(); timeStart();
     }
 }
 
